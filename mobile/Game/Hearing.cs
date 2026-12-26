@@ -3,6 +3,7 @@ readonly record struct Noise(Point2 Position,float Radius);
 sealed class Hearing
 {
     readonly List<Noise> sounds = [];
+    public bool Triggered=>sounds.Count>0;
     public Point2 Origin { get; private set; }
     public float Remaining { get; private set; }
     public void Begin(float dt)
