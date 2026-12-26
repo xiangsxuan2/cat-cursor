@@ -1,56 +1,59 @@
+global using Point2 = System.Numerics.Vector2;
 using static System.MathF;
-public partial class Game
+
+// A prop's picture is independent of the capabilities consumed by each system.
+enum Art { Fish, Salmon, Gold, Box, Cup, Yarn, Table, Stool, Robot }
+record Spec(Art Art, float Radius, float Mass = 0, bool Cover = false, bool Shelter = false,
+    float Noise = 0, float Fragility = 0, float Drag = 10, int Value = 0, int Weight = 0,
+    float Motor = 0);
+
+sealed class Body(Spec spec, Point2 position)
 {
-    static float boost, jump, laser, laserCooldown;
-    static bool hidden, wet, sun, onRobot;
-    static int broken;
-    static readonly (float x,float y)[] cups = [(138,362),(238,210)];
-    static float LaserX => 179 + 51*Cos(3*elapsed);
-    static float LaserY => 146 + 23*Sin(3*elapsed);
-    static float Distance(float a,float b) => Sqrt(a*a+b*b);
-    static void SetupKitchen()
-    {
-        boost = jump = laser = laserCooldown = 0;
-        hidden = wet = sun = onRobot = false;
-        broken = 0;
-    }
+    public readonly Spec Spec = spec;
+    public Point2 Position = position, Velocity;
+    public bool Broken, Taken;
+    public bool Active => !Broken && !Taken;
+    public float Radius => Spec.Radius;
+    public float Cooldown;
+    public float Direction = 1;
+}
 
-    static void TickKitchen(float dt)
-    {
-        boost -= dt;
-        jump -= dt;
-        laser -= dt;
-        laserCooldown -= dt;
-    }
+static class FloorPlan
+{
+    public static readonly Point2 Nest = new(180,496);
+    public static Point2 Clamp(Point2 p, float r) =>
+        Point2.Clamp(p, new(r+3,52+r), new(357-r,553-r));
 
-    static void Interact()
+    // First hit on a finite ray. Used for sight, the visible fan and navigation.
+    public static float Ray(Point2 origin, Point2 direction, float length, List<Body> props, float padding=0)
     {
-        hidden = On(Feature.Boxes) && (Near(51,272,27) || (SmallBox && Near(319,151,23)));
-        perks.SetHidden(hidden);
-        wet = On(Feature.Water) && Near(232,397,28);
-        sun = On(Feature.Sun) && Near(49,105,34);
-        onRobot = On(Feature.Robot) && Near(RobotX,320,23);
-        if (On(Feature.Mint) && (broken&4)==0 && Near(312,302,23)) { broken |= 4; boost = perks.BoostDuration; if (catching<0) cat.play(Act.roll,true); }
-        if (On(Feature.Cucumber) && (broken&8)==0 && Near(109,161,23)) { broken |= 8; jump = Talent(Breed.Munchkin) ? .12f : .26f; }
-        if (On(Feature.Laser) && laserCooldown<=0 && Near(LaserX,LaserY,19)) { laser = .38f; laserCooldown = 3; }
-        if (On(Feature.Yarn) && (broken&16)==0 && Near(51,356,22)) { broken |= 16; Sound(51,356); if (catching<0) cat.play(Act.bothPaws,true); }
-        for(int i=0;On(Feature.Cups) && i<cups.Length;i++)
+        foreach(var b in props)
         {
-            var cup = cups[i];
-            if ((broken & (1<<i))!=0 || !Near(cup.x,cup.y,Talent(Breed.Cow) ? 35 : 21)) continue;
-            broken |= 1<<i;
-            Sound(cup.x,cup.y);
-            value += perks.CupBonus;
-            if (Talent(Breed.Cow)) value += 100;
+            if (!b.Active || !b.Spec.Cover) continue;
+            var delta = b.Position-origin;
+            float along = Point2.Dot(delta,direction);
+            float r = b.Radius+padding;
+            float disc = r*r-delta.LengthSquared()+along*along;
+            if (disc <= 0) continue;
+            float root = Sqrt(disc);
+            if (along+root > 0) length = Min(length, Max(0,along-root));
         }
+        return length;
     }
-
-    static void AddKitchen(List<double> data)
+    public static bool Clear(Point2 from, Point2 to, List<Body> props, float padding=0)
     {
-        data.AddRange([value, Load, ownerX, ownerY, angle, (int)watch, Range, HalfAngle,
-            hidden?1:0, broken, nx, ny, noise, boost, jump, LaserX, LaserY, laser,
-            wet?1:0, sun?1:0, onRobot?1:0, Capacity, weight]);
-        for(int i=0;i<fish.Length;i++) data.Add(Price(i));
-        foreach(var p in cups) data.AddRange([p.x,p.y]);
+        var delta = to-from;
+        float distance = delta.Length();
+        return distance < .01f || Ray(from,delta/distance,distance,props,padding) >= distance;
     }
+    public static Point2 Heading(float angle) => new(Cos(angle),Sin(angle));
+}
+
+record Trait(float Speed=1, float Burden=1, float Reach=0, float Push=1, float Sound=1,
+    float Sight=1, float Hide=0, float Lure=1)
+{
+    public static readonly Trait[] Cats = [
+        new(Burden:.65f), new(Sight:.8f), new(Speed:1.12f), new(Push:1.6f),
+        new(Sound:.65f), new(Reach:11), new(Hide:14), new(Lure:1.5f)
+    ];
 }

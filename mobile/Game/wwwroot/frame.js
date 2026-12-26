@@ -1,25 +1,23 @@
-// Decode Game.Step once. Only this adapter depends on the packed WASM layout.
 export function decodeFrame(data){
   let offset=0
   function take(n){
     const start=offset
     offset+=n
+    if(offset>data.length)throw new Error('Incomplete game frame')
     return data.slice(start,offset)
   }
-  const [x,y,elapsed,state,mask,rx,hx,hy,fx,fz,open]=take(11)
-  const fish=take(10)
-  const [id,t,px,py,heading,eyes,mouth,contact,sleeping]=take(9)
-  const [value,load,ownerX,ownerY,angle,watch,range,half,hidden,broken,nx,ny,noise,
-    boost,jump,lx,ly,laser,wet,sun,riding,capacity,weight]=take(23)
-  const prices=take(5), cups=take(4)
-  const [target,deadline,alert,trip,smallBox,available]=take(6)
-  const rewards=take(5), guards=take(17), skill=take(5)
-  const [, ,cloak,freeze,lives]=skill
-  if(offset>data.length||(data.length-offset)%9)throw new Error('Invalid game frame')
+  const [state,deposit,lost,more,value,weight,x,cy,safe,nx,ny,noise,hx,hy,fx,fz,open,
+    eyes,mouth,sleeping,t,px,py,contact]=take(24)
+  const props=Array.from({length:data[offset++]},()=>{
+    const [art,x,y,r,price,mass,taken,broken,hidden,paw]=take(10)
+    return {art,x,y,r,price,mass,taken,broken,hidden,paw}
+  })
+  const owners=Array.from({length:data[offset++]},()=>{
+    const [x,y,angle,mode,count]=take(5)
+    return {x,y,angle,mode,fan:take(count*2)}
+  })
   const bones=[]
   while(offset<data.length)bones.push(take(9))
-  return {x,y,elapsed,state,mask,rx,hx,hy,fx,fz,open,fish,id,t,px,py,heading,eyes,mouth,
-    contact,sleeping,value,load,ownerX,ownerY,angle,watch,range,half,hidden,broken,nx,ny,
-    noise,boost,jump,lx,ly,laser,wet,sun,riding,capacity,weight,prices,cups,target,deadline,
-    alert,trip,smallBox,available,rewards,guards,skill,cloak,freeze,lives,bones}
+  return {state,deposit,lost,more,value,weight,x,y:cy+22,safe,nx,ny,noise,hx,hy,fx,fz,
+    open,eyes,mouth,sleeping,t,px,py,contact,props,owners,bones,load:Math.min(1.2,weight/10)}
 }

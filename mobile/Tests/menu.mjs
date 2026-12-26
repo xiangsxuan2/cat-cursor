@@ -1,46 +1,48 @@
 import assert from 'node:assert/strict'
-import {gameOptions,preset,settings} from '../Game/wwwroot/settings.js'
-import {drawCards,cards,nextDeck} from '../Game/wwwroot/perks.js'
-import {saveLevel,getHome} from '../Game/wwwroot/home.js'
+import {campaign,breeds} from '../Game/wwwroot/run.js'
 
-const all=preset('all'), off=preset('none')
-assert.equal(gameOptions(off),'')
-assert.ok(gameOptions(all).includes('camera'))
-assert.deepEqual(new Set(gameOptions(preset('classic')).split(',')),
-  new Set('owner talent load clock boxes cups mint water cucumber laser yarn robot sun noise'.split(' ')))
-assert.equal(new Set(cards.map(c=>c.id)).size,cards.length)
-assert.ok(!cards.some(c=>/体力|进化/.test(c.desc+c.name)))
-assert.deepEqual(nextDeck(new Set(['Bag','Net','Feast','Wind'])),new Set(['Bag']))
-for(const flags of [off,all,{...all,curse:false,active:false}]){
-  let deck=new Set()
-  for(let i=0;i<36;i++){
-    const choices=drawCards(deck,flags,true,()=>.5)
-    assert.equal(new Set(choices.map(c=>c.id)).size,3)
-    for(const c of choices){
-      assert.ok(!deck.has(c.id))
-      if(!flags.curse)assert.notEqual(c.rare,'契约')
-      if(!flags.active)assert.ok(!['Cloak','Freeze','Haste','Surge'].includes(c.id))
-    }
-    deck.add(choices[0].id)
-    deck=nextDeck(deck)
+const nodes=new Map()
+function element(){
+  return {
+    buttons:[],
+    close(){this.open=false;this.buttons=[]},
+    showModal(){this.open=true},
+    querySelector(){return this},
+    append(button){this.buttons.push(button)}
   }
 }
-const data=new Map()
-globalThis.localStorage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)}
-data.set('midnight.switches.v1',JSON.stringify({stamina:true,evolution:true,load:false}))
-assert.deepEqual(settings(),{...all,load:false})
-data.clear()
-const round={level:5,breed:3,value:950,foods:[100,250,600],elapsed:8}
-saveLevel(off,round)
-assert.equal(data.size,0)
-saveLevel(all,round)
-const saved=JSON.parse([...data.values()][0])
-assert.equal(getHome(all).best,5)
-assert.equal(getHome(off).best,0)
-assert.deepEqual(saved.album,[1,1,1])
-assert.equal(saved.board.length,1)
-assert.equal(getHome(all).daily,'今日已完成')
-saveLevel({...off,best:true},{...round,level:7})
-const next=JSON.parse([...data.values()][0])
-assert.deepEqual(next,{...saved,best:7})
-console.log('PASS: presets, rewards, deck exhaustion and isolated save tracks')
+function get(id){
+  if(!nodes.has(id))nodes.set(id,element())
+  return nodes.get(id)
+}
+globalThis.document={createElement:element,getElementById:get}
+const picker={selectedIndex:0}
+const calls=[]
+const game={Begin:(...args)=>calls.push(args),Decide:again=>calls.push(again)}
+const run=campaign(game,picker,()=>{})
+const panel=get('panel')
+const click=text=>panel.buttons.find(b=>b.textContent===text).onclick()
+assert.deepEqual(calls.pop(),[0,1])
+get('help').onclick()
+assert.ok(run.paused)
+click('继续')
+assert.ok(!run.paused)
+const home={state:2,deposit:100,value:0,more:true}
+run.update(home)
+click('再偷一趟')
+assert.equal(calls.pop(),true)
+run.update({...home,deposit:350})
+click('安全撤离')
+assert.deepEqual(calls, [false,[0,2]])
+run.update({...home,state:3,lost:600,deposit:0})
+assert.equal(get('bank').textContent,'已存 350')
+click('再试一次')
+assert.equal(run.level,2)
+run.update({...home,more:false})
+assert.equal(panel.buttons.length,1)
+click('安全撤离')
+assert.equal(run.level,3)
+get('reset').onclick()
+click('重玩')
+assert.deepEqual(calls.pop(),[0,3])
+console.log('PASS: help, repeat trip, bank, retry, empty kitchen and replay')

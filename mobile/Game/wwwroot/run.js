@@ -1,137 +1,67 @@
-import {gameOptions, choose, settings} from './settings.js'
-import {cards, drawCards, nextDeck, skillInfo} from './perks.js'
-import {guardInfo} from './guards.js'
-import {getHome, openHome, saveLevel} from './home.js'
-
+export const breeds=[
+  ['大橘','负重减速少 35%','#cd692a'],
+  ['黑猫','主人的视野缩短 20%','#243b41'],
+  ['狸花','移动快 12%','#705342'],
+  ['奶牛','推力增加 60%','#29353b'],
+  ['布偶','直接碰撞的响声范围小 35%','#a18975'],
+  ['三花','伸爪能拿到更远的食物','#b25836'],
+  ['短腿','离纸箱稍远也能藏身','#916044'],
+  ['暹罗','直接碰撞的响声传得更远','#63504c']
+]
 const $=id=>document.getElementById(id)
-const panel=$('panel')
-export let flags=settings(), level=1, home=getHome(flags)
-let first=1, deck=new Set(), total=0
-
-export function campaign(Game,picker,breeds,release,clearSounds){
-  let current, paused=false
-  const close=()=>{
-    panel.close()
-    paused=false
-  }
-  function show(html,buttons=[],cancel=null){
+export function campaign(Game,picker,release){
+  const panel=$('panel')
+  let level=1,total=0,muted=false
+  function close(){panel.close()}
+  function show(title,desc,buttons,cancel){
     release()
-    paused=true
-    panel.innerHTML=html
-    const actions=document.createElement('div')
-    actions.className='actions'
-    buttons.forEach(([title,click],i)=>{
-      const b=document.createElement('button')
-      if(i===buttons.length-1)b.className='gold'
-      b.textContent=title
-      b.onclick=click
-      actions.append(b)
-    })
-    panel.append(actions)
-    panel.oncancel=e=>{e.preventDefault();cancel?.()}
-    panel.scrollTop=0
-    if(!panel.open)panel.showModal()
+    panel.innerHTML='<h2>'+title+'</h2><p>'+desc+'</p><div class="actions"></div>'
+    for(const [text,act] of buttons){
+      const button=document.createElement('button')
+      button.textContent=text
+      button.onclick=()=>{close();act()}
+      panel.querySelector('.actions').append(button)
+    }
+    panel.oncancel=e=>{e.preventDefault();if(cancel)close()}
+    panel.showModal()
   }
   function begin(){
-    close()
     release()
-    clearSounds()
-    current=null
-    home=getHome(flags)
-    const breed=picker.selectedIndex
-    $('trait').textContent=flags.talent?breeds[breed][1]:'天赋关闭 · 所有猫咪基础属性相同'
-    $('skill').hidden=!flags.active
-    $('home').hidden=!['growth','decor','daily','achievements','album','board','best'].some(k=>flags[k])
-    Game.Begin(breed,level,gameOptions(flags),[...deck].join(","),home.bonus)
+    picker.disabled=false
+    $('trait').textContent=breeds[picker.selectedIndex][1]
+    Game.Begin(picker.selectedIndex,level)
   }
-  function reset(){
-    total=0
-    deck.clear()
-    level=first
+  function bank(d){
+    Game.Decide(false)
+    total+=d.deposit
+    level++
     begin()
   }
-  function select(title,desc,list,accept){
-    show(`<h2>${title}</h2><p>${desc}</p>`+list.map(c=>
-      `<button class="card"><em>${c.rare}</em>${c.name}<small>${c.desc}</small></button>`).join(''),
-      [['跳过',()=>accept(null)]])
-    panel.querySelectorAll('.card').forEach((el,i)=>el.onclick=()=>accept(list[i]))
+  $('sound').onclick=()=>{
+    muted=!muted
+    $('sound').textContent=muted?'音效关':'音效开'
   }
-  function advance(){
-    const next=()=>{level++;begin()}
-    deck=nextDeck(deck)
-    if(!flags.cards)return next()
-    select('选一张升级卡','下一关生效，持续到本轮结束。临时卡仅持续一关。',
-      drawCards(deck,flags,!!current.guards[1]),c=>{
-        if(c)deck.add(c.id)
-        next()
-      })
-  }
-  function bank(){
-    const d=current, value=d.value
-    total+=value
-    const foods=d.prices.filter((_,i)=>d.mask&(1<<i))
-    const notes=first>1?['指定关卡试玩，不写入成绩或奖励']:saveLevel(flags,{level,breed:picker.selectedIndex,value,foods,elapsed:d.elapsed,total})
-    const actions=[['重新开始',reset]]
-    if(flags.endless)actions.push(['继续闯关',advance])
-    show(`<h2>安全撤离　+${value}</h2><p>第 ${level} 关 · ${foods.length} 件食物 · 本轮累计 ${total}</p>`+
-      (notes.length?`<div class="prize">${notes.join('<br>')}</div>`:''),actions)
-  }
-  function end(d){
-    if(d.state===3){
-      const timedOut=d.deadline&&d.elapsed>=d.deadline
-      show(`<h2>${timedOut?'天亮了':'被抓住了'}！</h2><p>第 ${level} 关失去 ${d.value}，此前已带回 ${total}。<br>本轮升级已重置。</p>`,[['再来一局',reset]])
-    }else if(flags.again&&d.mask!==31){
-      const remaining=d.rewards.reduce((sum,n,i)=>sum+(d.mask&(1<<i)?0:n),0)
-      show(`<h2>已带回 ${d.value} 金币</h2><p>厨房还剩价值 ${remaining} 的食物。${d.deadline?'剩余 '+Math.ceil(d.deadline-d.elapsed)+' 秒。':''}</p>
-        <p>再偷会卸下负重${flags.alert?'，警觉 +20':''}。剩余食物享受 30% 加价（不叠加），失手将丢掉本关全部收益。</p>`,
-        [['再偷一趟',()=>{Game.ReturnForMore();close()}],['安全撤离',bank]])
-    }else bank()
-  }
-  $('settings').onclick=()=>{
-    show('',[],close)
-    choose(flags,panel,close,(next,stage)=>{
-      flags=next
-      first=stage
-      reset()
-    })
-  }
-  $('deck').onclick=()=>{
-    if(!current)return
-    const held=cards.filter(c=>deck.has(c.id))
-    const g=current.guards
-    show(`<h2>第 ${level} 关 · 背包</h2><p>${guardInfo(g)||'午夜厨房'}<br>
-      拖动带猫去取食物，${current.target?'凑够 '+current.target+' 金币':'至少带一件'}后回窝。${flags.again?'未达标回窝可卸货。':'装不下且未达标时，回窝放回所有食物。'}
-      ${flags.active?skillInfo(current.skill).tip+'。':''}</p>
-      <p>本轮已带回 ${total} · 剩余复活 ${current.lives} 次</p>`+
-      held.map(c=>`<div class="card">${c.name}<small>${c.desc}</small></div>`).join(''),
-      [['继续游戏',close]],close)
-  }
-  $('reset').onclick=()=>{
-    if(level===first&&!current?.state)return reset()
-    show('<h2>重新开始？</h2><p>本轮升级和当前厨房的收益将丢失。</p>',[['继续游戏',close],['重新开始',reset]],close)
-  }
-  $('home').onclick=()=>{
-    release()
-    paused=true
-    openHome(flags,()=>{
-      home=getHome(flags)
-      Game.SetBonus(home.bonus)
-      paused=false
-    })
-  }
-  $('skill').onclick=()=>Game.Activate()
-  picker.onchange=reset
-  reset()
+  $('help').onclick=()=>show('午夜厨房',
+    '拖动猫咪，靠近食物放慢或松手就能拿。快速顶着走可以推开物品，毛线球也能撞碎杯子。<br><br>避开扇形视野，绕到家具背后甩开主人。纸箱旁松手藏身，拖动出来。响声会引来附近的主人。<br><br>拿得越多跑得越慢。回窝可撤离，或卸货再偷。被抓会丢掉本关所有收益，已撤离的金币保留到刷新页面。', [['继续',()=>{}]],true)
+  $('reset').onclick=()=>show('重玩本关？','清空本关收益，已撤离的金币保留。',
+    [['取消',()=>{}],['重玩',begin]],true)
+  picker.onchange=begin
+  begin()
   return {
-    get paused(){return paused},
+    get level(){return level},
+    get paused(){return panel.open},
+    get muted(){return muted},
     update(d){
-      current=d
-      picker.disabled=d.state!==0||level!==first
-      if(d.state!==0)$('home').hidden=true
-      const skill=skillInfo(d.skill)
-      $('skill').disabled=d.state!==1||skill.cooldown>0
-      $('skill').textContent=skill.cooldown>0?Math.ceil(skill.cooldown)+' 秒':skill.name
-      if(d.state>=2)end(d)
+      picker.disabled=d.state!==0
+      $('score').textContent='本关 '+(d.value+d.deposit)
+      $('bank').textContent='已存 '+total
+      if(d.state===2){
+        const choices=[]
+        if(d.more)choices.push(['再偷一趟',()=>Game.Decide(true)])
+        choices.push(['安全撤离',()=>bank(d)])
+        show('带回 '+d.deposit+' 金币',d.more?'卸货再出发，至少再带一件回来。被抓会丢掉本关全部收益。':'厨房搬空了！撤离后进入下一关。',choices)
+      }
+      if(d.state===3)show('被抓住了！','本关丢失 '+d.lost+' 金币，已存 '+total+' 金币。',[['再试一次',begin]])
     }
   }
 }

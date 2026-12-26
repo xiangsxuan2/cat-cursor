@@ -1,6 +1,6 @@
 import {decodeFrame} from './frame.js'
-import {campaign,flags,level,home} from './run.js'
-import {drawGuards,guardInfo} from './guards.js'
+import {campaign,breeds} from './run.js'
+import {drawVision} from './guards.js'
 const canvas = document.querySelector('canvas'), ctx = canvas.getContext('2d')
 const tip = document.querySelector('#tip')
 ctx.scale(2,2)
@@ -70,7 +70,7 @@ function robot(x,y){
   }
   oval(x,y-15,4,3,'#ff766d')
 }
-function kitchen(t,ready){
+function kitchen(level,ready){
   for(let i=0;i<9;i++)for(let j=0;j<14;j++)
     box(i*40,j*40,40,40,2,(i+j)%2?'#a4cfb8':'#add7bf')
   // Kitchen counter, burners and cutting board
@@ -87,22 +87,11 @@ function kitchen(t,ready){
   for(let i=0;i<3;i++)oval(254+i*21,12,9,9,'#ea6650')
   label('第 '+level+' 关',173,24,15,'#76462f')
   oval(180,502,66,41,ready?'#fff473':'#497f72')
-  oval(180,498,61,37,home.bed[0])
-  oval(180,495,55,31,home.bed[1])
-  oval(180,494,47,25,home.bed[2])
+  oval(180,498,61,37,'#743f3f')
+  oval(180,495,55,31,'#df7d55')
+  oval(180,494,47,25,'#b75446')
   label('回窝',180,511,13,cream)
 }
-// Frame layout: 11 core, 10 coordinates, 9 animation, 24 kitchen, 5 prices, 4 cup coordinates.
-const breeds=[
-  ['大橘','大胃王 · 容量多一半，步子慢','#cd692a'],
-  ['黑猫','夜行客 · 上方阴影里隐身，避开光线',ink],
-  ['狸花','急性子 · 快 25%，冲刺有声','#705342'],
-  ['奶牛','拆家王 · 更易撞杯，每杯奖 100','#29353b'],
-  ['布偶','爱撒娇 · 被抓可脱身一次','#a18975'],
-  ['三花','寻宝迷 · 多一罐黄金，背包小','#b25836'],
-  ['短腿','钻缝高手 · 能躲小箱，跳得低','#916044'],
-  ['暹罗','话痨 · 每隔几秒在对面制造叫声','#63504c']
-]
 const picker=document.querySelector('select')
 breeds.forEach(([name],i)=>picker.add(new Option(name,i)))
 function crate(x,y,occupied,scale=1){
@@ -129,109 +118,69 @@ function crate(x,y,occupied,scale=1){
   }
   ctx.restore()
 }
-function scene(d){
-  const {ownerX:x,ownerY:y,angle:a,watch,range:r,half,hidden,broken,nx,ny,noise,lx,ly}=d
-  if(flags.talent&&picker.value==='1')box(0,51,360,79,0,'#15355055')
-  if(flags.sun){oval(49,105,34,34,'#fff38588')
-  label('☀',49,114,26,'#ffbc3b')}
-  if(flags.water){oval(232,397,30,22,'#6ebcca')
-  oval(222,390,10,3,'#d9f8f8')}
-  if(flags.owner&&watch!==3&&d.freeze<=0){
-    ctx.fillStyle=watch===2?'#f1494977':'#ffad3866'
-    ctx.beginPath()
-    ctx.moveTo(x,y)
-    ctx.arc(x,y,r,a-half,a+half)
-    ctx.closePath()
-    ctx.fill()
+function prop(b,d,time){
+  const {x,y,r,art,price,taken,paw,hidden,broken}=b
+  if(price){
+    if(paw && !taken){
+      const u=Math.min(1,d.t/d.contact)
+      food(x+(d.x+.79*(d.px-120)-x)*u,y+(d.y-.79*(d.py-58)-y)*u-10*Math.sin(Math.PI*u),0,price)
+    }else if(!taken){
+      food(x,y,time,price)
+      box(x-18,y+16,36,16,8,ink)
+      label(price,x,y+28,11,cream)
+    }
+    return
   }
-  for(let i=0;flags.cups&&i<2;i++){
-    const cx=d.cups[i*2],cy=d.cups[i*2+1]
-    if(broken&(1<<i)){
-      label('✧ ˚ ◇',cx,cy,14,'#fff')
-    }else{
-      oval(cx+9,cy,8,8,ink)
-      oval(cx+9,cy,6,6,cream)
-      box(cx-10,cy-9,21,22,5,ink)
-      box(cx-8,cy-7,17,18,4,'#fff5e2')
-      oval(cx,cy-6,8,4,'#945438')
+  if(art===3)return crate(x,y,hidden)
+  if(art===8)return robot(x,y)
+  if(broken)return label('✧ ˚ ◇',x,y,14,'#fff')
+  oval(x,y+5,r+2,r,'#244d452d')
+  if(art===4){
+    oval(x+9,y,8,8,ink)
+    oval(x+9,y,6,6,cream)
+    box(x-10,y-9,21,22,5,ink)
+    box(x-8,y-7,17,18,4,'#fff5e2')
+    oval(x,y-6,8,4,'#945438')
+  }else if(art===5){
+    oval(x,y,13,13,ink)
+    oval(x,y,11,11,'#dc526b')
+    ctx.strokeStyle='#ffb6a5'
+    ctx.lineWidth=1.6
+    for(const i of [-1,0,1]){
+      ctx.beginPath()
+      ctx.ellipse(x,y,5,10,.6+i*.54,0,2*Math.PI)
+      ctx.stroke()
+    }
+  }else{
+    oval(x,y+3,r,r,ink)
+    oval(x,y,r-2,r-2,'#a45835')
+    oval(x,y-3,r-3,r-3,'#ecad6a')
+    oval(x,y-3,r-7,r-7,'#d98b51')
+    if(art===6){
+      oval(x,y-5,24,24,cream)
+      oval(x,y-5,19,19,'#f0d8a6')
+      for(const [a,b,c] of [[-9,0,'#b4ba48'],[9,0,'#ec8736'],[0,-11,'#dc493a']]){
+        oval(x+a,y+b,9,9,c)
+        oval(x+a-3,y+b-3,2,2,'#fff3bf')
+      }
     }
   }
-  if(flags.mint&&!(broken&4))label('🌿',312,310,23,ink)
-  if(flags.cucumber&&!(broken&8))label('🥒',109,169,23,ink)
-  if(flags.yarn&&!(broken&16))label('🧶',51,364,24,ink)
-  if(noise>0){
-    ctx.strokeStyle='#fff5c5'
-    ctx.lineWidth=3
-    ctx.beginPath()
-    ctx.arc(nx,ny,12+55*(1-noise),0,Math.PI*2)
-    ctx.stroke()
-    label('♪',nx,ny-20,20,ink)
-  }
-  if(flags.laser){oval(lx,ly,10,10,'#ff364655')
-  oval(lx,ly,4,4,'#ff2a44')
-  oval(lx,ly,2,2,'white')}
-  const small=hidden && d.x>180
-  if(flags.boxes)crate(51,272,hidden&&!small)
-  if(flags.boxes&&d.smallBox)crate(319,151,small,.76)
-  if(!flags.owner)return
+}
+function owner({x,y,angle:a,mode}){
   oval(x,y+6,21,16,'#58344155')
   oval(x,y,20,18,ink)
   oval(x,y,18,16,'#7765a4')
   oval(x,y-7,14,15,'#543436')
   oval(x+3*Math.cos(a),y-6+3*Math.sin(a),11,11,'#ffcca2')
   for(const i of [-4,4])oval(x+i+4*Math.cos(a),y-5+5*Math.sin(a),1.6,2,ink)
-  label(['','？','！','♥'][watch],x,y-25,watch?21:11,watch>=2?'#d22e45':ink)
+  label(['','♪','！','？'][mode],x,y-25,20,mode===2?'#d22e45':ink)
 }
 
-function reaction(d){
-  const {x,y,elapsed,state,hx,hy,mask,id,t,px,py,heading,contact,sleeping}=d
-  const headX=x+.79*(hx-120), top=y-.79*(hy-58)-25
-  if(id>=0){
-    const ax=x+.79*(px-120), ay=y-.79*(py-58)
-    const sx=d.fish[2*id], sy=d.fish[1+2*id]
-    if(!(mask & (1<<id))){
-      const u=t/contact
-      food(sx+(ax-sx)*u,sy+(ay-sy)*u-10*Math.sin(Math.PI*u),0,d.prices[id])
-      return
-    }
-    const k=Math.min(1,(t-contact)/.3)
-    ctx.save()
-    ctx.globalAlpha=1-k*k
-    ctx.lineCap='round'
-    const angle=Math.atan2(-Math.sin(heading)*.42,Math.cos(heading))
-    for(let i=-2;i<=2;i++){
-      const a=angle+i*.5, r=7+k*13
-      ctx.beginPath()
-      ctx.moveTo(ax+r*Math.cos(a),ay+r*Math.sin(a))
-      ctx.lineTo(ax+(r+9)*Math.cos(a),ay+(r+9)*Math.sin(a))
-      for(const [color,width] of [[ink,4],['#ffdb68',2]]){
-        ctx.strokeStyle=color
-        ctx.lineWidth=width
-        ctx.stroke()
-      }
-    }
-    const badgeY=Math.max(5,Math.min(sy-46,top-26)-k*22)
-    box(sx-23,badgeY,46,22,11,ink)
-    label('+'+d.rewards[id],sx,badgeY+16,15,'#ffdb68')
-    ctx.restore()
-  }
-  if(sleeping){
-    const u=t%1
-    label('Z',headX+14+u*8,top-15*u,12+6*u,ink)
-  }else if(state===2){
-    label('♥',headX+18,top-6*Math.sin(t*5),22,'#e44c57')
-  }else if(state===3 && (!d.deadline||elapsed<d.deadline)){
-    for(let i=0;i<3;i++){
-      const a=t*5+i*2*Math.PI/3
-      label('★',headX+21*Math.cos(a),top+6*Math.sin(a),16,'#ffdf54')
-    }
-  }
-}
 function kitten(d){
   const {x,y,hx,hy,fx,fz,open,bones}=d
   oval(x,y,27,8,'#26564f55')
   ctx.save()
-  ctx.translate(x,y-Math.max(0,d.jump)*110)
+  ctx.translate(x,y)
   ctx.scale(.79,-.79)
   ctx.translate(-120,-58)
   bones.sort((a,b)=>a[3]+a[7]-b[3]-b[7])
@@ -290,9 +239,9 @@ async function start(){
   const runtime=await dotnet.create()
   const {Game}=await runtime.getAssemblyExports('Game.dll')
   const input={x:-1,y:0}
-  let audio,tap,previousMask=0
+  let audio,tap,previousCount=0
   function enableSound(){
-    if(!flags.sound||!window.AudioContext)return
+    if(run.muted||!window.AudioContext)return
     if(!audio){
       audio=new AudioContext()
       fetch('./tap.wav').then(r=>r.arrayBuffer()).then(b=>audio.decodeAudioData(b))
@@ -306,7 +255,7 @@ async function start(){
     const x=(e.clientX-r.left-canvas.clientLeft)*360/canvas.clientWidth
     const y=(e.clientY-r.top-canvas.clientTop)*560/canvas.clientHeight
     input.x=Math.max(27,Math.min(333,x-Math.min(40,(360-x)*.65)))
-    input.y=Math.max(93,Math.min(535,y-Math.min(58,(560-y)*.7)+22))
+    input.y=Math.max(72,Math.min(533,y-Math.min(58,(560-y)*.7)))
   }
   let pointer=null
   function release(){
@@ -325,12 +274,10 @@ async function start(){
     if(e.pointerId===pointer)release()
   }
   window.onblur=release
-  let previousBroken=0
-  const run=campaign(Game,picker,breeds,release,()=>{
-    previousBroken=previousMask=0
-  })
+  const run=campaign(Game,picker,release)
+  let previousNoise=0
   function chime(frequency){
-    if(!flags.sound||!audio)return
+    if(run.muted||!audio)return
     const osc=audio.createOscillator(), gain=audio.createGain()
     osc.frequency.value=frequency
     gain.gain.value=.09
@@ -339,75 +286,59 @@ async function start(){
     osc.start()
     osc.stop(audio.currentTime+.33)
   }
+  const hints=['拖动猫咪，靠近食物松手 · 带一件回窝就能撤离',
+      '纸箱旁松手藏身，按住拖动出来','推杯子制造声音，引开主人',
+      '把毛线球推向杯子，隔空引开主人','绕到餐桌背后，甩开追捕',
+      '凳子能挡住视线，推动它会发出响声','推纸箱调整藏身位置',
+      '两名主人各自巡逻，留意交叉视野','扫地机器人也能推东西','黄金罐头很重，记得规划回家的路']
   let last=performance.now()
   function frame(now){
     if(run.paused){last=now;requestAnimationFrame(frame);return}
     const d=decodeFrame(Game.Step((now-last)/1000,input.x,input.y))
     last=now
-    const {elapsed,state,mask,rx,value,watch,hidden,broken,boost,jump,laser,wet,sun,riding,
-      capacity,weight,target,deadline,alert,trip,guards:g}=d
-    const ready=mask!==trip&&value>=target
-    kitchen(now/1000,ready)
-    scene(d)
-    drawGuards(ctx,d,g)
-    if(flags.robot)robot(rx,320)
-    for(let i=0;i<5;i++){
-      if(mask&(1<<i)||i===d.id)continue
-      const x=d.fish[2*i],y=d.fish[1+2*i]
-      food(x,y,now/1000,d.prices[i])
-      const tooHeavy=!(d.available & (1<<i))
-      box(x-16,y+17,32,16,8,tooHeavy?'#ad3c42':ink)
-      label(tooHeavy?'超重':d.rewards[i],x,y+29,11,cream)
+    const {props,owners,value,weight,state,noise,nx,ny}=d
+    const hidden=props.some(b=>b.hidden)
+    kitchen(run.level,value>0)
+    drawVision(ctx,owners)
+    for(const b of props)prop(b,d,now/1000)
+    if(noise>0){
+      ctx.strokeStyle='#fff5c5'
+      ctx.lineWidth=3
+      ctx.beginPath()
+      ctx.arc(nx,ny,13+60*(.8-noise),0,Math.PI*2)
+      ctx.stroke()
+      label('♪',nx,ny-19,19,ink)
     }
-    if(input.x>=0 && state===1){
-      oval(input.x,input.y-22,6,6,'#ffffffb0')
-      oval(input.x,input.y-22,3,3,ink)
+    for(const person of owners)owner(person)
+    if(input.x>=0&&state===1){
+      oval(input.x,input.y,6,6,'#ffffffb0')
+      oval(input.x,input.y,3,3,ink)
     }
     if(!hidden){
-      ctx.save()
-      if(d.cloak>0)ctx.globalAlpha=.55
       kitten(d)
-      ctx.restore()
-      reaction(d)
+      if(d.sleeping)label('Z',d.x+18,d.y-64,16,ink)
+      const caught=props.find(b=>b.paw&&b.taken)
+      if(caught)label('+'+caught.price,d.x,Math.max(65,d.y-65),16,ink)
     }
-    if(flags.sound && (mask & ~previousMask) && tap){
+    const count=props.filter(b=>b.taken).length
+    if(!run.muted&&count>previousCount&&tap){
       const source=audio.createBufferSource()
       source.buffer=tap
       source.connect(audio.destination)
       source.start()
     }
-    if((broken & ~previousBroken)&3){chime(1090);chime(1720)}
-    if((broken & ~previousBroken)&16)chime(420)
-    previousBroken=broken
-    previousMask=mask
-    if(flags.load){
-      box(7,522,92,31,10,ink)
-      label('负重 '+weight+' / '+capacity,53,542,12,cream)
+    if(noise>previousNoise)chime(1090)
+    previousCount=count
+    previousNoise=noise
+    if(weight){
+      box(8,521,79,26,10,ink)
+      label('负重 '+weight,47,538,13,cream)
     }
-    if(flags.alert){
-      box(260,8,94,24,10,ink)
-      label('警觉 '+Math.floor(alert),307,21,11,cream)
-      box(269,25,76,3,2,'#537371')
-      box(269,25,alert*.76,3,2,alert>65?'#ff7154':'#ffcb56')
-    }
-    document.querySelector('#time').textContent=deadline?Math.max(0,Math.ceil(deadline-elapsed))+' 秒':'不限时'
-    document.querySelector('#score').textContent=target?value+' / '+target:'收益 '+value
-    const full=mask!==0&&d.available===0
-    tip.textContent=!state?(guardInfo(g)||'按住拖动 · 猫跟在指尖左上方'):
-      d.cloak>0?'隐身 '+Math.ceil(d.cloak)+' 秒':d.freeze>0?'敌人暂停 '+Math.ceil(d.freeze)+' 秒':
-      hidden?'藏好了，等敌人走远再出发':watch===3?'撒娇成功！快溜':
-      watch===2||g[5]>0||g[9]>0?'被追上了！快跑':g[15]?'摄像头发现你了！':jump>0?'吓一跳！':laser>0?'抓红点！':
-      riding?'松手搭便车，按住下车':wet?'踩水啦，慢一点':sun?'停下来晒太阳打个盹':
-      boost>0?'猫薄荷加速 '+Math.ceil(boost)+' 秒':d.noise>0?'有响声！小心敌人靠近':
-      ready?'目标达成，回窝撤离':trip===mask&&trip?'已卸货，再拿一件回窝':
-      full?(flags.again?'装不下了，回窝卸货':'无法达标，回窝放回食物再选'):
-      mask?(flags.again?'还差 '+(target-value)+' · 可回窝卸货':'还差 '+(target-value)+' · 留意负重'):'按住拖动，带食物回窝'
-    if(!state){
-      const sub=[home.best?'最佳 '+home.best+' 关':'',home.daily?'今日 · '+home.daily:''].filter(Boolean).join('  /  ')
-      box(39,211,282,sub?61:44,16,ink)
-      label(target?'偷够 '+target+' 金币后回窝':'偷到一件就能回窝',180,238,16,cream)
-      if(sub)label(sub,180,258,11,'#ffdb68')
-    }
+    tip.textContent=!state?hints[(run.level-1)%hints.length]:
+      hidden?'藏好了，拖动离开纸箱':owners.some(o=>o.mode===2)?'被发现了！躲到家具后面':
+      noise>0?'响声会引来附近的主人':d.safe?'猫窝安全 · 拖动出发':
+      value?'带回猫窝，或继续拿 · 越重跑得越慢':
+      props.some(b=>b.art===3)?'纸箱旁松手藏身 · 推动杯子引开主人':'避开扇形视野，靠近食物松手拾取'
     run.update(d)
     requestAnimationFrame(frame)
   }
