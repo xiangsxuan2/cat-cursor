@@ -231,14 +231,30 @@ async function start(){
   const {Game}=await runtime.getAssemblyExports('Game.dll')
   const input={x:-1,y:0}
   let audio,tap,previousCount=0
-  function enableSound(){
-    if(run.muted||!window.AudioContext)return
+  function syncSound(){
+    if(run.muted||document.hidden){
+      audio?.suspend().catch(console.warn)
+      return
+    }
+    if(!window.AudioContext)return
     if(!audio){
       audio=new AudioContext()
-      fetch('./tap.wav').then(r=>r.arrayBuffer()).then(b=>audio.decodeAudioData(b))
-        .then(buffer=>tap=buffer).catch(console.warn)
+      async function load(path){
+        const response=await fetch(path)
+        if(!response.ok)throw new Error(path+' '+response.status)
+        return audio.decodeAudioData(await response.arrayBuffer())
+      }
+      load('./tap.wav').then(buffer=>tap=buffer).catch(console.warn)
+      load('./tiptoe.mp3').then(buffer=>{
+        const music=audio.createBufferSource(), volume=audio.createGain()
+        music.buffer=buffer
+        music.loop=true
+        volume.gain.value=.38
+        music.connect(volume).connect(audio.destination)
+        music.start()
+      }).catch(console.warn)
     }
-    if(audio.state==='suspended')audio.resume().catch(console.warn)
+    if(audio.state!=='running')audio.resume().catch(console.warn)
   }
   // Offset touch only, so the fingertip never hides the laser while aiming.
   function aim(e){
@@ -259,14 +275,18 @@ async function start(){
     pointer=e.pointerId
     canvas.setPointerCapture(pointer)
     aim(e)
-    enableSound()
+    syncSound()
   }
   document.onpointermove=e=>{if(e.pointerId===pointer)aim(e)}
   document.onpointerup=document.onpointercancel=canvas.onlostpointercapture=e=>{
-    if(e.pointerId===pointer)release()
+    if(e.pointerId===pointer){
+      if(e.type==='pointerup'&&audio?.state==='suspended')syncSound()
+      release()
+    }
   }
   window.onblur=release
-  const run=campaign(Game,picker,release)
+  const run=campaign(Game,picker,release,syncSound)
+  document.addEventListener('visibilitychange',()=>{if(audio)syncSound()})
   let previousNoise=0
   function chime(frequency){
     if(run.muted||!audio)return

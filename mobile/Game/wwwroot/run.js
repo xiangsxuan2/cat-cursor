@@ -9,7 +9,7 @@ export const breeds=[
   ['暹罗','碰杯碰凳的响声传得更远','#63504c']
 ]
 const $=id=>document.getElementById(id)
-export function campaign(Game,picker,release){
+export function campaign(Game,picker,release,syncSound){
   const panel=$('panel')
   let level=1,total=0,muted=false
   function close(){panel.close()}
@@ -39,7 +39,8 @@ export function campaign(Game,picker,release){
   }
   $('sound').onclick=()=>{
     muted=!muted
-    $('sound').textContent=muted?'音效关':'音效开'
+    $('sound').textContent=muted?'声音关':'声音开'
+    syncSound()
   }
   $('help').onclick=()=>show('午夜厨房',
     '按住拖动激光红点，猫咪会追着光跑。松手停下。把光点停在食物上，或靠近后松手拾取。<br><br>避开扇形视野，绕到家具背后甩开主人。纸箱旁松手藏身，再亮起光点就会出来。碰碎杯子或碰到凳子会引来附近的主人。<br><br>拿得越多跑得越慢。回窝可撤离，或卸货再偷。被抓会丢掉本关所有收益，已撤离的金币保留到刷新页面。', [['继续',()=>{}]],true)
