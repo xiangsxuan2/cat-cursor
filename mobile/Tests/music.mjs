@@ -1,25 +1,28 @@
 import assert from 'node:assert/strict'
-import {renderBeat,beatSize,rate,score} from '../Game/wwwroot/music.js'
+import {createMusic,beatSize,rate,score} from '../Game/wwwroot/music.js'
 
-let peak=0,energy=0,samples=0
+let peak=0,energy=0,samples=0,stereo=0,last=0
+const render=createMusic()
 const beats=[]
 for(let i=0;i<96*4;i++){
   const alert=i>=48*4
-  const beat=new Float32Array(beatSize(alert))
-  renderBeat(beat,i,alert)
-  assert.equal(beat[0],0)
-  assert.ok(Math.abs(beat.at(-1))<.001)
+  const left=new Float32Array(beatSize(alert)),right=new Float32Array(left.length)
+  render(left,right,alert)
+  assert.ok(Math.abs(left[0]-last)<.05)
+  last=left.at(-1)
   let sum=0
-  for(const x of beat){
-    peak=Math.max(peak,Math.abs(x))
-    sum+=x*x
+  for(let j=0;j<left.length;j++){
+    const l=left[j],r=right[j]
+    peak=Math.max(peak,Math.abs(l),Math.abs(r))
+    stereo+=(l-r)**2
+    sum+=((l+r)/2)**2
   }
-  if(!alert&&[14,29].includes(i%32))assert.equal(sum,0)
-  else assert.ok(sum>0)
+  assert.ok(sum/left.length>.00001)
   energy+=sum
-  samples+=beat.length
-  beats.push(beat)
+  samples+=left.length
+  beats.push(left)
 }
+assert.ok(stereo/samples>.00001)
 assert.ok(peak<.8)
 assert.notDeepEqual(beats[12],beats[44])
 assert.notDeepEqual(beats[0],beats[64])
@@ -39,7 +42,7 @@ chasing=false
 starts[1].end()
 starts[2].end()
 assert.equal(starts.length,5)
-for(const [i,bpm] of [136,136,162,136].entries()){
+for(const [i,bpm] of [124,124,144,124].entries()){
   assert.ok(Math.abs(starts[i+1].time-starts[i].time-60/bpm)<1/rate)
 }
-console.log('PASS: 96 bars, comic pauses and chase transitions. Peak',peak,'RMS dBFS',10*Math.log10(energy/samples))
+console.log('PASS: 96 bars, stereo tails, mono fold-down and chase transitions. Peak',peak,'RMS dBFS',10*Math.log10(energy/samples))
