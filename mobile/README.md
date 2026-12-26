@@ -30,7 +30,8 @@ Web Audio 每次生成一拍 24 kHz 立体声 PCM，按音频时钟提前排好�
 
 ## 扩展
 
-- Kitchen.cs 定义物品属性 Spec、动态状态 Body、猫咪特点和场地几何。Levels.cs 放置物品并指定巡逻路线。复用已有外观时可以直接配置属性。例如用 `new Spec(Art.Stool,19,Cover:true,Noise:150)` 定义能遮挡和发声的固定凳子。
+- Kitchen.cs 定义物品属性 Spec、动态状态 Body 和场地几何。Levels.cs 放置物品并指定巡逻路线。复用已有外观时可以直接配置属性。例如用 `new Spec(Art.Stool,19,Cover:true,Noise:150)` 定义能遮挡和发声的固定凳子。
+- Rules/Cats.fs 中的 roster 与 wwwroot/run.js 的 breeds 按下标对应。每只猫的能力在初始化时合并一次。移动速度、负重惩罚、转向响应、声音半径和主人视距分别按倍率相乘，伸爪和躲藏距离分别相加。例如 `Compose [| NoiseRadius 0.65f; ExtraReach 11.0f |]` 可以同时缩小声音范围和增加伸爪距离。现有八只猫仍各有一项能力。调整顺序或数值时同步检查选猫说明与 Tests/Regression.cs 的 CatAbilities。
 - play.js 将指针位置转换成激光目标并绘制光点。Movement.cs 负责追光、停止和家具阻挡。Hearing.cs 在猫咪碰到发声物品时触发一次声音，离开后再接触可重新触发，杯子破碎后不再发声。系统收集本步声音供多个主人分别查询。Vision.cs 的视线和界面扇形共用 FloorPlan.Ray。Guards.cs 根据感知结果切换巡逻、调查、追捕、搜索。
 - Rules/Run.fs 定义单关状态、背包和结算规则。Rules/Interaction.fs 在主人感知前通过 Plan 判定躲藏与拾取意图，在结算后通过 Tick 选择食物并推进伸爪动作。Game/Swipe.cs 提供物品属性、遮挡检测和拾取入包操作。Game/Game.cs 每关创建独立的 Kitchen 和 Run，协调更新顺序、动画和 WebAssembly 输出。单步最长 1/90 秒。
 - wwwroot/frame.js 集中解码可变长度数据。新增外观时同步更新 Art 和 play.js 的绘制。run.js 处理菜单、选猫和跨关金额。调整关卡顺序时同步检查 play.js 的提示和 Tests/published.mjs 的试玩路线。
