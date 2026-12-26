@@ -6,5 +6,7 @@
     <Compile Include="Run.fs" />
     <Compile Include="Cats.fs" />
     <Compile Include="Interaction.fs" />
+    <Compile Include="Guards.fs" />
+    <Compile Include="Levels.fs" />
   </ItemGroup>
 </Project>

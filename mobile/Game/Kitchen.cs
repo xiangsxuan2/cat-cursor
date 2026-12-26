@@ -1,8 +1,9 @@
+global using Art = Heist.Art;
 global using Point2 = System.Numerics.Vector2;
 using static System.MathF;
 
 // A prop's picture is independent of the capabilities consumed by each system.
-enum Art { Fish, Salmon, Gold, Box, Cup, Table, Stool }
+
 record Spec(Art Art, float Radius, bool Cover = false, bool Shelter = false,
     float Noise = 0, bool Breakable = false, int Value = 0, int Weight = 0);
 

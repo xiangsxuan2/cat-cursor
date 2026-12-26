@@ -61,6 +61,22 @@ static class Regression
         var close=new Owner(guard,cat);
         Check(!close.Tick(.01f,new(108,200),true,140,[],ears),"hidden immunity");
         Check(close.Tick(.01f,new(109,200),false,140,[],ears),"close capture");
+        var brain=new Guard(guard,cat,GuardSettings.Standard);
+        Point2 noise=new(80,190), edge=new(126,200);
+        Check(brain.Decide(.01f,guard,edge,noise)==GuardAction.Move && brain.Goal==edge,
+            "vision wins and capture threshold is strict");
+        Check(brain.Decide(.01f,edge,null,null)==GuardAction.Scan && brain.Mode==Watch.Search,
+            "scan at last sighting");
+        brain.Decide(2.4f,edge,null,null);
+        Check(brain.Mode==Watch.Patrol && brain.Goal==cat,"search expires");
+        brain.Decide(.01f,cat,null,null);
+        Check(brain.Goal==guard,"reverse patrol");
+        brain.Decide(.01f,cat,null,noise);
+        brain.Decide(4,cat,null,null);
+        Check(brain.Mode==Watch.Patrol && brain.Goal==guard,"resume interrupted patrol direction");
+        ears.Emit(new(noise,80));
+        ears.Emit(new(cat,190));
+        Check(ears.Listen(guard)==cat,"select greatest positive sound margin");
     }
 
     static void LaserAndContacts()
@@ -193,11 +209,88 @@ static class Regression
         Check(run.Phase==Phase.Banked && run.Deposit==600,"banked");
     }
 
+    static void Objectives()
+    {
+        foreach(var mode in new[]{Mode.Clear,Mode.Gold,Mode.Endless,Mode.Daily})
+        {
+            var run=new Run(mode,2);
+            run.Start();
+            run.TryTake(100,1);
+            run.Resolve(true,false,true);
+            run.Decide(false);
+            Check(!run.CanBank && run.Phase==Phase.Home && run.More,"block premature bank "+mode);
+            run.Decide(true);
+            run.TryTake(600,4,true);
+            run.Resolve(true,false,false);
+            Check(run.CanBank && run.Deposit==700,"complete objective "+mode);
+            run.Decide(false);
+            Check(run.Phase==Phase.Banked,"bank objective "+mode);
+        }
+        var timed=new Run(Mode.Timed,1);
+        timed.Advance(20,false);
+        Check(timed.Seconds==60,"ready time excluded");
+        timed.Start();
+        timed.Advance(59,false);
+        timed.TryTake(100,1);
+        timed.Resolve(true,false,true);
+        timed.Advance(3,false);
+        Check(timed.Seconds==1 && timed.CanBank,"home pauses clock");
+        timed.Decide(true);
+        timed.Advance(1,false);
+        Check(timed.Phase==Phase.TimedOut && timed.Lost==100,"timeout loses deposit");
+        var stealth=new Run(Mode.Stealth,1);
+        stealth.Start();
+        stealth.Advance(.1f,false);
+        Check(stealth.Phase==Phase.Playing,"noise alone is allowed");
+        stealth.Advance(.1f,true);
+        Check(stealth.Phase==Phase.Spotted,"stealth fails on sight");
+        Check(new Run(Mode.Endless,200).Quota==600,"endless quota remains feasible");
+        var gold=new Run(Mode.Gold,1);
+        var swipe=new Swipe(gold);
+        gold.Start();
+        swipe.Take(new(new(Art.Salmon,13,Value:600,Weight:4),new(120,140)));
+        gold.Resolve(true,false,true);
+        Check(!gold.CanBank,"price alone cannot substitute for gold");
+        gold.Decide(true);
+        swipe.Take(Levels.Create(1).Props.Single(b=>b.Spec.Art==Art.Gold));
+        gold.Resolve(true,false,true);
+        Check(gold.CanBank,"one gold suffices with other food left");
+        gold.Decide(true);
+        gold.TryTake(100,1);
+        gold.Resolve(true,false,true);
+        Check(gold.CanBank,"gold persists across trips");
+        var daily=new Run(Mode.Daily,1);
+        daily.Start();
+        daily.TryTake(500,2);
+        daily.Resolve(true,false,true);
+        Check(!daily.CanBank,"daily below target");
+        daily.Decide(true);
+        daily.TryTake(100,1);
+        daily.Resolve(true,false,true);
+        Check(daily.CanBank && daily.Deposit==600,"daily exact target across trips");
+    }
+
     static void Layouts()
     {
-        for(int stage=1;stage<=20;stage++)
+        Check(Kitchens.Count==20,"ten kitchens and mirrors");
+        Check(Kitchens.ForStage(21)==Kitchens.ForStage(1),"layout cycle");
+        foreach(var difficulty in Enum.GetValues<Difficulty>())
+        {
+            var (items,guards)=Levels.Create(1,difficulty);
+            var owner=guards.Single();
+            var start=owner.Position;
+            owner.Tick(.01f,start,true,139,items,new Hearing());
+            float speed=difficulty switch { Difficulty.Easy=>45,Difficulty.Hard=>68,_=>54 };
+            Check(MathF.Abs(owner.Position.X-start.X-.01f*speed)<.001f,"difficulty patrol speed");
+        }
+        for(int stage=1;stage<=Kitchens.Count;stage++)
         {
             var (props,owners)=Levels.Create(stage);
+            var mirror=Kitchens.ForStage(stage+10);
+            Check(props.Select((b,i)=>b.Position.X+mirror.Items[i].Position.X==360 &&
+                b.Position.Y==mirror.Items[i].Position.Y && b.Spec.Art==mirror.Items[i].Kind).All(x=>x),"mirror positions");
+            Check(owners.Select((o,i)=>o.Position.X+mirror.Routes[i].Start.X==360 &&
+                o.Goal.X+mirror.Routes[i].Finish.X==360).All(x=>x),"mirror routes");
             foreach(var b in props)
             {
                 Check(FloorPlan.Clamp(b.Position,b.Radius)==b.Position,"in bounds");
@@ -226,6 +319,7 @@ static class Regression
         Pickup();
         InteractionOrder();
         Home();
+        Objectives();
         Layouts();
         Console.WriteLine($"PASS: {checks} gameplay checks");
     }

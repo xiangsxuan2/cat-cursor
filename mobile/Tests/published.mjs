@@ -71,3 +71,40 @@ for(let stage=1;stage<=20;stage++){
   assert.ok(result.deposit>0)
 }
 console.log('PASS: pickup and return on all ten layouts and mirrors')
+
+// The exported rules enforce objectives even if a caller bypasses the menu.
+for(const mode of [1,2,3,4,5,6]){
+  assert.equal(Game.BeginChallenge(0,1,mode,0,20),1)
+  assert.equal(move().state,0)
+  move(82,411,42)
+  const home=move(180,496,42)
+  assert.equal(home.state,2)
+  const eligible=[1,3,5].includes(mode)
+  assert.equal(Game.CanBank(),eligible)
+  Game.Decide(false)
+  assert.equal(move().state,eligible?4:2)
+  if(!eligible){
+    Game.Decide(true)
+    assert.equal(move().deposit,100)
+  }
+}
+assert.equal(Game.BeginChallenge(0,1,6,0,21),2)
+assert.equal(Game.Quota(),600)
+Game.BeginChallenge(0,12,5,0,0)
+assert.equal(Game.Quota(),600)
+Game.BeginChallenge(0,1,1,0,0)
+assert.equal(Game.Seconds(),60)
+assert.equal(move(180,496,3001).state,5)
+assert.equal(Game.Seconds(),0)
+Game.BeginChallenge(0,1,3,0,0)
+let stealth=move()
+for(let i=0;i<130 && stealth.state!==6;i++){
+  const o=stealth.owners[0]
+  stealth=move(o.x+12,o.y)
+}
+assert.equal(stealth.state,6)
+for(const [difficulty,speed] of [[0,54],[1,45],[2,68]]){
+  Game.BeginChallenge(0,1,0,difficulty,0)
+  assert.ok(Math.abs(move(180,496).owners[0].x-64-.02*speed)<.001)
+}
+console.log('PASS: WASM objectives, daily map, quotas, timeout, sight failure and difficulty')

@@ -8,7 +8,9 @@ function element(){
     close(){this.open=false;this.buttons=[]},
     showModal(){this.open=true},
     querySelector(){return this},
-    append(button){this.buttons.push(button)}
+    before(list){this.list=list},
+    setAttribute(name,value){this[name]=value},
+    append(...items){this.buttons.push(...items)}
   }
 }
 function get(id){
@@ -46,3 +48,53 @@ get('reset').onclick()
 click('重玩')
 assert.deepEqual(calls.pop(),[0,3])
 console.log('PASS: help, repeat trip, bank, retry, empty kitchen and replay')
+let canBank=false
+game.BeginChallenge=(cat,stage,mode,difficulty,day)=>{
+  calls.push([cat,stage,mode,difficulty])
+  return mode===6?day%20+1:stage
+}
+game.CanBank=()=>canBank
+game.Quota=()=>0
+game.Seconds=()=>42.5
+function select(name,rank='标准',action='开始新局'){
+  get('mode').onclick()
+  const options=panel.list.buttons.flatMap(group=>group.buttons)
+  for(const text of [name,rank])options.find(b=>b.textContent===text).onclick()
+  click(action)
+}
+select('清空厨房','困难','取消')
+assert.equal(run.level,3)
+select('清空厨房','困难')
+assert.deepEqual(calls.pop(),[0,1,2,2])
+run.update(home)
+assert.equal(panel.buttons.length,1)
+click('再偷一趟')
+canBank=true
+run.update({...home,more:false})
+click('安全撤离')
+assert.equal(run.level,2)
+select('限时','轻松')
+run.update({...home,state:5,lost:100})
+assert.match(run.objective,/43 秒/)
+click('再试一次')
+assert.deepEqual(calls.pop(),[0,1,1,1])
+select('完美潜行')
+run.update({...home,state:6,lost:0})
+click('再试一次')
+select('每日挑战')
+run.update({...home,deposit:700})
+click('安全撤离')
+click('再玩一次')
+run.update({...home,state:0,deposit:0})
+assert.equal(get('bank').textContent,'最佳 700')
+select('无尽挑战')
+run.update(home)
+click('安全撤离')
+run.update({...home,state:3})
+click('重新开始')
+assert.equal(run.level,1)
+select('黄金罐头')
+assert.deepEqual(calls.pop(),[0,1,4,0])
+select('经典')
+assert.deepEqual(calls.pop(),[0,1])
+console.log('PASS: all challenge menus, difficulty, cancel, restart and bank eligibility')

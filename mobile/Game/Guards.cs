@@ -1,58 +1,33 @@
+using Heist;
 using static System.MathF;
-
-enum Watch { Patrol, Investigate, Chase, Search }
 
 sealed class Owner
 {
-    readonly Point2 first,second;
+    readonly Guard guard;
     public Point2 Position;
     public float Angle;
-    public Owner(Point2 from,Point2 to)
+    public Owner(Point2 from,Point2 to,GuardSettings settings=null)
     {
-        Position=first=from;
-        Goal=second=to;
+        Position=from;
+        guard=new(from,to,settings??GuardSettings.Standard);
         Angle=Atan2(to.Y-from.Y,to.X-from.X);
     }
-    public Watch Mode { get; private set; }
-    public Point2 Goal { get; private set; }
-    bool reverse;
-    float timer;
+    public Watch Mode => guard.Mode;
+    public Point2 Goal => guard.Goal;
     const float Radius=13;
 
     public bool Tick(float dt,Point2 cat,bool concealed,float range,List<Body> props,Hearing hearing)
     {
-        timer-=dt;
-        if (!concealed && Vision.Sees(Position,Angle,range,cat,props))
-        {
-            Mode=Watch.Chase;
-            Goal=cat;
-            if (Point2.Distance(Position,cat)<26) return true;
-        }
-        else if (hearing.Listen(Position) is Point2 noise)
-        {
-            Mode=Watch.Investigate;
-            Goal=noise;
-            timer=4;
-        }
-        else if (Mode==Watch.Chase)
-        {
-            // Follow only the last visible location.
-            Mode=Watch.Search;
-            timer=2.4f;
-        }
-        if (Mode is Watch.Search or Watch.Investigate && timer<=0)
-        {
-            Mode=Watch.Patrol;
-            Goal=reverse ? first : second;
-        }
-        if (Point2.Distance(Position,Goal)<7)
-        {
-            if (Mode!=Watch.Patrol) { Angle+=dt*2.6f; return false; }
-            reverse=!reverse;
-            Goal=reverse ? first : second;
-        }
+        bool seen=!concealed && Vision.Sees(Position,Angle,range,cat,props);
+        var action=guard.Decide(dt,Position,seen ? cat : null,seen ? null : hearing.Listen(Position));
+        if (action==GuardAction.Capture) return true;
+        if (action==GuardAction.Scan) Angle+=dt*2.6f;
+        else Navigate(dt,guard.Speed,props);
+        return false;
+    }
 
-        float speed=Mode switch { Watch.Chase=>173, Watch.Patrol=>54, _=>107 };
+    void Navigate(float dt,float speed,List<Body> props)
+    {
         var step=Goal-Position;
         // Slide around circular obstacles, keeping the chosen side until the route is clear.
         if (step.Length()>.01f)
@@ -72,6 +47,5 @@ sealed class Owner
             Angle=Atan2(next.Y-Position.Y,next.X-Position.X);
             Position=FloorPlan.Clamp(next,Radius);
         }
-        return false;
     }
 }

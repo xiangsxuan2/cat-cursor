@@ -11,6 +11,19 @@ public partial class Game
     [JSExport]
     public static void Begin(int choice,int stage) => kitchen=new(choice,stage);
     [JSExport]
+    public static int BeginChallenge(int choice,int stage,int mode,int difficulty,int day)
+    {
+        int layout=(Mode)mode==Mode.Daily ? day%Kitchens.Count+1 : stage;
+        kitchen=new(choice,layout,(Mode)mode,(Difficulty)difficulty);
+        return layout;
+    }
+    [JSExport]
+    public static bool CanBank() => kitchen.Session.CanBank;
+    [JSExport]
+    public static int Quota() => kitchen.Session.Quota;
+    [JSExport]
+    public static double Seconds() => kitchen.Session.Seconds;
+    [JSExport]
     public static void Decide(bool again) => kitchen.Session.Decide(again);
     [JSExport]
     public static double[] Step(double seconds,double targetX,double targetY)
@@ -31,18 +44,19 @@ sealed class Kitchen
     readonly Hearing hearing=new();
     readonly Movement cat=new();
     readonly Swipe swipe;
-    public readonly Run Session=new();
+    public readonly Run Session;
     readonly Animator pose=new() { heading=-2.03f };
     static readonly Style skin=new() {head=1.25f};
     Body? shelter;
     float resting;
     bool AtNest => Run.Safe(Point2.Distance(cat.Position,FloorPlan.Nest));
 
-    public Kitchen(int choice,int stage)
+    public Kitchen(int choice,int stage,Mode mode=Mode.Classic,Difficulty difficulty=Difficulty.Normal)
     {
+        Session=new(mode,stage);
         swipe=new(Session);
         stats=Cats.ForChoice(choice);
-        (props,owners)=Levels.Create(stage);
+        (props,owners)=Levels.Create(stage,difficulty);
     }
 
     public void Tick(float dt,Point2? target)
@@ -56,9 +70,13 @@ sealed class Kitchen
             var intent=swipe.Plan(cat.Position,target,props,stats.Hide);
             shelter=intent.Shelter;
             bool safe=AtNest;
-            bool caught=false;
+            bool caught=false,seen=false;
             foreach(var owner in owners)
+            {
                 caught |= owner.Tick(dt,cat.Position,safe || shelter!=null,stats.SightRange,props,hearing);
+                seen |= owner.Mode==Watch.Chase;
+            }
+            Session.Advance(dt,seen);
             Session.Resolve(safe,caught,props.Exists(b=>b.Active && b.Spec.Value>0));
             if (Session.Phase==Phase.Playing)
             {
@@ -69,7 +87,7 @@ sealed class Kitchen
         }
         else if (Session.Phase==Phase.Ready) Rest(dt);
 
-        if (Session.Phase==Phase.Caught) pose.play(Act.fall);
+        if (Session.Phase is Phase.Caught or Phase.TimedOut or Phase.Spotted) pose.play(Act.fall);
         if (Session.Phase==Phase.Home)
         {
             pose.heading=-PI/2;

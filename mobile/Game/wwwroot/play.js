@@ -1,7 +1,7 @@
 import {score} from './music.js?v=tiptoe1'
 import {mixer} from './mixer.js?v=tiptoe1'
 import {decodeFrame} from './frame.js?v=classic3'
-import {campaign,breeds} from './run.js?v=classic3'
+import {campaign,breeds} from './run.js?v=goals1'
 import {drawVision} from './guards.js?v=classic3'
 const canvas = document.querySelector('canvas'), ctx = canvas.getContext('2d')
 const tip = document.querySelector('#tip')
@@ -229,7 +229,7 @@ function labelEye(mode,x,y){
 }
 export async function start(){
   tip.textContent='加载游戏引擎'
-  const {dotnet}=await import('./_framework/dotnet.js?v=classic3')
+  const {dotnet}=await import('./_framework/dotnet.js?v=goals1')
   tip.textContent='启动游戏引擎'
   const runtime=await dotnet.create()
   tip.textContent='加载关卡'
@@ -370,6 +370,7 @@ export async function start(){
       value?'带回猫窝，或继续拿 · 越重跑得越慢':
       props.some(b=>b.art===3)?'纸箱旁松手藏身 · 碰杯引开主人':'把红点停在食物上，猫咪会伸爪拾取'
     run.update(d)
+    if(run.objective)tip.textContent=run.objective+'\n'+(state?tip.textContent:'拖动红点出发 · 松手停下')
     requestAnimationFrame(frame)
   }
   tip.textContent='绘制小猫'

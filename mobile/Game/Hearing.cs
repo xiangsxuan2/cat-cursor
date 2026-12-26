@@ -1,5 +1,4 @@
-readonly record struct Noise(Point2 Position,float Radius);
-
+using Heist;
 sealed class Hearing
 {
     readonly List<Noise> sounds = [];
@@ -30,17 +29,5 @@ sealed class Hearing
         Origin = sound.Position;
         Remaining = .8f;
     }
-    public Point2? Listen(Point2 listener)
-    {
-        Point2? best=null;
-        float strength=0;
-        foreach(var sound in sounds)
-        {
-            float margin=sound.Radius-Point2.Distance(listener,sound.Position);
-            if (margin<=strength) continue;
-            strength=margin;
-            best=sound.Position;
-        }
-        return best;
-    }
+    public Point2? Listen(Point2 listener) => Perception.Listen(listener,sounds);
 }

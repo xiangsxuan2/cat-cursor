@@ -1,4 +1,5 @@
-// Layouts only choose positions and patrol routes. No level-specific gameplay code.
+using Heist;
+
 static class Levels
 {
     static readonly Spec Fish = new(Art.Fish,12,Value:100,Weight:1);
@@ -9,36 +10,21 @@ static class Levels
     static readonly Spec Cup = new(Art.Cup,10,Noise:290,Breakable:true);
     static readonly Spec Stool = new(Art.Stool,19,Cover:true,Noise:150);
 
-    public static (List<Body> Props, List<Owner> Owners) Create(int stage)
+    static Spec Lookup(Art art) => art switch
     {
-        int layout = (stage-1)%10+1;
-        bool mirror = (stage-1)/10%2 != 0;
-        Point2 At(int x,int y) => new(mirror ? 360-x : x,y);
-        List<Body> props = [];
-        List<Owner> owners = [];
-        void Put(Spec spec,int x,int y) => props.Add(new(spec,At(x,y)));
-        void Route(int x,int y,int a,int b) => owners.Add(new(At(x,y),At(a,b)));
+        Art.Fish => Fish, Art.Salmon => Salmon, Art.Gold => Gold,
+        Art.Box => Box, Art.Table => Table, Art.Cup => Cup, Art.Stool => Stool,
+        _ => throw new ArgumentOutOfRangeException(nameof(art))
+    };
 
-        (int x,int y)[] snacks = [(82,411),(293,300),(98,245),(56,389),(46,276),
-            (156,161),(303,267),(126,175),(223,167),(99,198)];
-        var snack=snacks[layout-1];
-        Put(Fish,snack.x,snack.y);
-        (int x,int y)[] fillets = [(280,366),(309,163),(211,133),(42,273),(120,212),(45,106)];
-        var fillet=fillets[Math.Max(0,layout-5)];
-        Put(Salmon,fillet.x,fillet.y);
-        Put(Gold,287,104);
-        Put(Fish,70,156);
-        Put(Salmon,182,195);
-        int aisle=layout switch {4=>105, 7=>346, 9=>310, 10=>330, _=>260};
-        Route(aisle>=300 ? 132 : 64,aisle,296,aisle);
-        if (layout>=2) Put(Box,85,320);
-        if (layout>=3) Put(Cup,248,336);
-        if (layout>=4) Put(Cup,130,295);
-        if (layout>=5) Put(Table,185,267);
-        if (layout>=6) { Put(Stool,271,209); Put(Cup,48,218); }
-        if (layout>=7) Put(Box,214,410);
-        if (layout>=8) Route(304,147,122,112);
-        if (layout==10) { Put(Gold,225,100); Put(Cup,165,130); }
+    public static (List<Body> Props, List<Owner> Owners) Create(int stage,Difficulty difficulty=Difficulty.Normal)
+    {
+        var layout=Kitchens.ForStage(stage);
+        var settings=DifficultyRules.Settings(difficulty);
+        List<Body> props=[];
+        List<Owner> owners=[];
+        foreach(var item in layout.Items) props.Add(new(Lookup(item.Kind),item.Position));
+        foreach(var route in layout.Routes) owners.Add(new(route.Start,route.Finish,settings));
         return (props,owners);
     }
 }

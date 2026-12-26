@@ -10,6 +10,6 @@ sealed class Swipe(Run run) : Interaction<Body>
 
     public override void Take(Body b)
     {
-        if (b.Active && run.TryTake(b.Spec.Value,b.Spec.Weight)) b.Taken=true;
+        if (b.Active && run.TryTake(b.Spec.Value,b.Spec.Weight,b.Spec.Art==Art.Gold)) b.Taken=true;
     }
 }

@@ -41,3 +41,11 @@ aside{justify-content:flex-start;gap:10px;font-size:13px;margin:0 0 7px}
 #sliders label{display:grid;grid-template-columns:5.3em 1fr 2em;min-height:36px}
 #sliders input{width:100%;margin:0;accent-color:#257064}
 #sliders output{text-align:right;font-variant-numeric:tabular-nums}
+#tip{white-space:pre-line}
+#panel .options{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+#panel .modes{grid-template-columns:repeat(2,1fr)}
+#panel .options button{min-height:40px;padding:6px}
+#panel .modes button:last-child{grid-column:1/-1}
+#panel .options button[aria-pressed=true]{background:#215654;color:#fff4da}
+#panel #goal{border-left:4px solid #efb842;padding:4px 9px;min-height:50px}
+#panel h3{font-size:14px;text-align:left;margin:12px 0 4px}
