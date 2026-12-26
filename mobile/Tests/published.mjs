@@ -31,31 +31,10 @@ for(let i=0;i<breeds.length;i++){
   Game.Decide(false)
   assert.equal(move().state,4)
 }
-// Animation clocks are in simulation time. Sample through all three idle cycles.
-for(let i=0;i<breeds.length;i++){
-  Game.Begin(i,1)
-  for(let n=0;n<710;n++){
-    const d=decodeFrame(Game.Step(.06,-1,0))
-    assert.ok(d.bones.every(b=>b.every(Number.isFinite)))
-    assert.equal(d.state,0)
-    if(n===59)assert.equal(d.wash,1)
-    if(n===150)assert.ok(d.mouth>1)
-  }
-  const moving=move(82,411)
-  assert.ok(moving.x<180 && !moving.wash && !moving.sleeping)
-  assert.ok(Array.from({length:50},()=>move(82,411)).some(d=>d.value && d.tongue>.5))
-}
-Game.Begin(0,3)
-const startled=Array.from({length:40},()=>move(248,336))
-assert.ok(startled.some(d=>d.noise && d.puff>.8 && d.pupil===1))
 Game.Begin(0,2)
 move(85,362,42)
 assert.ok(move().props.some(b=>b.hidden))
-const guarded=move(-1,0,40)
-assert.ok(guarded.peek<.5 && guarded.boxTime>.75)
-assert.ok(move(-1,0,45).peek>.5)
-const jump=move(180,496)
-assert.ok(jump.jump>0 && !jump.props.some(b=>b.hidden))
+assert.ok(!move(180,496).props.some(b=>b.hidden))
 Game.Begin(0,10)
 const late=move()
 assert.equal(late.owners.length,2)

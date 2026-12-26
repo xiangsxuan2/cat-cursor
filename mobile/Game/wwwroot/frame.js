@@ -8,7 +8,6 @@ export function decodeFrame(data){
   }
   const [state,deposit,lost,more,value,weight,x,cy,safe,nx,ny,noise,hx,hy,fx,fz,open,
     eyes,mouth,sleeping,t,px,py,contact]=take(24)
-  const [tilt,puff,pupil,tongue,spark,peek,boxTime,jump,wash]=take(9)
   const props=Array.from({length:data[offset++]},()=>{
     const [art,x,y,r,price,mass,taken,broken,hidden,paw]=take(10)
     return {art,x,y,r,price,mass,taken,broken,hidden,paw}
@@ -20,5 +19,5 @@ export function decodeFrame(data){
   const bones=[]
   while(offset<data.length)bones.push(take(9))
   return {state,deposit,lost,more,value,weight,x,y:cy+22,safe,nx,ny,noise,hx,hy,fx,fz,
-    open,eyes,mouth,sleeping,t,px,py,contact,tilt,puff,pupil,tongue,spark,peek,boxTime,jump,wash,props,owners,bones,load:Math.min(1.2,weight/10)}
+    open,eyes,mouth,sleeping,t,px,py,contact,props,owners,bones,load:Math.min(1.2,weight/10)}
 }

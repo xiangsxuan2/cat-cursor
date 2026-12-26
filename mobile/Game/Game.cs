@@ -34,12 +34,11 @@ sealed class Kitchen
     readonly Animator pose=new() { heading=-2.03f };
     static readonly Style skin=new() {head=1.25f};
     Body? shelter;
-    readonly CatActing acting;
+    float resting;
     float Range => 139*trait.Sight;
 
     public Kitchen(int choice,int stage)
     {
-        acting=new(choice);
         trait=Trait.Cats[choice];
         (props,owners)=Levels.Create(stage);
     }
@@ -61,9 +60,7 @@ sealed class Kitchen
             if (Exit.State==Phase.Playing)
             {
                 bool collecting=shelter==null && (target==null || Point2.Distance(target.Value,cat.Position)<24);
-                int before=bag.Value;
                 bool swipe=bag.Tick(dt,cat.Position,props,trait.Reach,collecting);
-                acting.Update(dt,target,cat,props,owners,shelter,hearing.Triggered,bag.Value>before,bag);
                 Animate(dt,swipe);
             }
         }
@@ -81,52 +78,48 @@ sealed class Kitchen
     void Animate(float dt,bool swipe)
     {
         if (!swipe && bag.Paw!=null) return;
-        pose.turnRate=0;
         var speed=cat.Velocity.Length();
         if (speed>20)
         {
             float turn=Atan2(-cat.Velocity.Y,cat.Velocity.X)-pose.heading;
-            pose.turnRate=20*Atan2(Sin(turn),Cos(turn));
-            pose.heading+=pose.turnRate/20*(1-Exp(-20*dt));
+            pose.heading+=Atan2(Sin(turn),Cos(turn))*(1-Exp(-20*dt));
         }
-        pose.gait=(1+speed/134)*(trait.Hide>0?1.3f:1);
+        pose.gait=1+speed/134;
         if (swipe && bag.Paw is Body paw)
         {
             var delta=paw.Position-cat.Position;
             pose.heading=Atan2(-delta.Y,delta.X);
             pose.play(paw.Spec.Weight>=4 ? Act.bothPaws : Act.leftPaw,true);
-            acting.Active();
+            resting=0;
         }
         else if (speed<16) Rest(dt);
         else
         {
-            acting.Active();
+            resting=0;
             pose.play(speed>125 ? Act.run : Act.walk);
         }
     }
 
     void Rest(float dt)
     {
-        pose.play(acting.Rest(dt));
-        if (acting.FaceCamera)
-            pose.heading+=M.wrapAngle(-PI/2-pose.heading)*(1-Exp(-6*dt));
+        resting=(resting+dt)%10;
+        pose.play(resting switch {
+            <1.8f=>Act.idle, <3.1f=>Act.stretch, <6=>Act.sit, <9=>Act.sleep, _=>Act.wake
+        });
     }
 
     // One adapter at each end of the WASM boundary. Variable sections carry counts.
     public double[] Frame()
     {
-        var joints=acting.Draw(pose,bag,Exit.State,out float angle,out var eyes);
-        var frame=Rig.Build(joints,skin,angle,eyes,-1,pose.time);
+        var frame=Rig.Build(pose.pose,skin,pose.heading+pose.spin,pose.eyes,-1,pose.time);
         var head=frame.u.headC;
         var forward=frame.u.headF;
         List<double> data=[
             (int)Exit.State, Exit.Deposit, Exit.Lost, Exit.More?1:0, bag.Value, bag.Weight,
             cat.Position.X,cat.Position.Y,Extraction.Safe(cat.Position)?1:0,
             hearing.Origin.X,hearing.Origin.Y,hearing.Remaining,
-            head.x,head.y,forward.x,forward.z,joints.eyeOpen,(int)eyes,joints.mouth,
+            head.x,head.y,forward.x,forward.z,pose.pose.eyeOpen,(int)pose.eyes,pose.pose.mouth,
             pose.act==Act.sleep ? 1:0,bag.Progress,frame.paw.x,frame.paw.y,Carry.Contact,
-            joints.headRoll,acting.Puff,acting.Pupil,acting.Tongue,acting.Spark,
-            acting.Peek,acting.BoxTime,acting.ExitJump,acting.PawOverFace?1:0,
             props.Count
         ];
         foreach(var b in props)
