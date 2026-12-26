@@ -1,0 +1,89 @@
+#cat-home {
+  margin: auto;
+  padding: 0;
+  width: min(94vw, 420px);
+  max-width: 100vw;
+  max-height: 92dvh;
+  overflow: hidden;
+  background: #fff4da;
+  border: 3px solid #ffdb94;
+  border-radius: 23px;
+  color: #213d41;
+  font: 750 14px/1.4 system-ui, sans-serif;
+  text-align: left;
+  box-shadow: 0 16px 36px #001c214d;
+  touch-action: pan-y;
+}
+#cat-home[open] { display: flex; flex-direction: column }
+#cat-home::backdrop { background: #092c32b8 }
+#cat-home .home-bar,
+#cat-home .home-line,
+#cat-home .home-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#cat-home .home-bar {
+  background: #235155;
+  color: #fff4da;
+  padding: 10px 14px;
+}
+#cat-home .home-bar strong { font-size: 19px }
+#cat-home .home-bar span { color: #ffdb80; margin-left: auto; padding-right: 6px }
+#cat-home .home-scroll {
+  padding: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#cat-home .home-line {
+  flex-wrap: wrap;
+  background: #fffdf5;
+  border-radius: 12px;
+  padding: 10px 11px;
+  margin-bottom: 5px;
+}
+#cat-home .home-line strong { color: #ac4821 }
+#cat-home button {
+  font: inherit;
+  color: #223e40;
+  border: 2px solid transparent;
+  border-radius: 13px;
+  background: #ffcf64;
+  padding: 7px 11px;
+  min-height: 40px;
+  touch-action: manipulation;
+}
+#cat-home button:active:enabled { transform: translateY(1px) }
+#cat-home button:disabled { color: #546869; background: #e4e6da; cursor: default }
+#cat-home .home-tabs { margin-top: 12px }
+#cat-home .home-tabs button { flex: 1; background: #f0e4c8 }
+#cat-home .home-tabs button[aria-pressed=true] { background: #235155; color: #fff4da }
+#cat-home h3 { margin: 14px 3px 7px; font-size: 15px }
+#cat-home p,
+#cat-home small { display: block; font-size: 12px; color: #496267; font-weight: 600 }
+#cat-home p { margin: 10px 4px 3px; line-height: 1.55 }
+#cat-home .home-beds,
+#cat-home .home-food {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  text-align: center;
+}
+#cat-home .home-food { grid-template-columns: repeat(3,1fr) }
+#cat-home .home-food div { background: #fffdf5; padding: 8px 0; border-radius: 12px }
+#cat-home .home-food strong { display: block; font-size: 24px }
+#cat-home .home-beds button { background: #fffdf5 }
+#cat-home .home-beds button[aria-pressed=true] { border-color: #38836b; background: #dbf4de }
+#cat-home .home-beds button:disabled small { color: #905330 }
+#cat-home .cushion {
+  display: block;
+  margin: 0 auto 9px;
+  width: 62px;
+  height: 35px;
+  background: var(--seat);
+  border: 6px solid var(--rim);
+  border-radius: 50%;
+  box-shadow: 0 5px var(--edge), 0 8px #213d4117;
+}

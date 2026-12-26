@@ -1,3 +1,7 @@
+import {campaign,flags,level,home,evolution} from './run.js'
+import {drawGuards,guardInfo} from './guards.js'
+// Frame slots 63–72: quota, timer, alert, unloaded mask, small box, five rewards.
+// Slots 73–89: guards. 90–94: skills. Skeleton starts at 95.
 const canvas = document.querySelector('canvas'), ctx = canvas.getContext('2d')
 const tip = document.querySelector('#tip')
 ctx.scale(2,2)
@@ -82,11 +86,11 @@ function kitchen(t,ready){
   box(239,-8,80,41,8,'#c67e50')
   box(239,-10,80,40,8,'#ffdb92')
   for(let i=0;i<3;i++)oval(254+i*21,12,9,9,'#ea6650')
-  label('午夜厨房',173,24,15,'#76462f')
+  label('第 '+level+' 关',173,24,15,'#76462f')
   oval(180,502,66,41,ready?'#fff473':'#497f72')
-  oval(180,498,61,37,'#e58d61')
-  oval(180,495,55,31,'#ffca87')
-  oval(180,494,47,25,'#b66b50')
+  oval(180,498,61,37,home.bed[0])
+  oval(180,495,55,31,home.bed[1])
+  oval(180,494,47,25,home.bed[2])
   label('回窝',180,511,13,cream)
 }
 // Frame layout: 11 core, 10 coordinates, 9 animation, 24 kitchen, 5 prices, 4 cup coordinates.
@@ -128,12 +132,12 @@ function crate(x,y,occupied,scale=1){
 }
 function scene(d){
   const [,,x,y,a,watch,r,half,hidden,broken,nx,ny,noise,,jump,lx,ly]=d.slice(30,48)
-  if(picker.value==='1')box(0,51,360,79,0,'#15355055')
-  oval(49,105,34,34,'#fff38588')
-  label('☀',49,114,26,'#ffbc3b')
-  oval(232,397,30,22,'#6ebcca')
-  oval(222,390,10,3,'#d9f8f8')
-  if(watch!==3){
+  if(flags.talent&&picker.value==='1')box(0,51,360,79,0,'#15355055')
+  if(flags.sun){oval(49,105,34,34,'#fff38588')
+  label('☀',49,114,26,'#ffbc3b')}
+  if(flags.water){oval(232,397,30,22,'#6ebcca')
+  oval(222,390,10,3,'#d9f8f8')}
+  if(flags.owner&&watch!==3&&d[89]<=0){
     ctx.fillStyle=watch===2?'#f1494977':'#ffad3866'
     ctx.beginPath()
     ctx.moveTo(x,y)
@@ -141,7 +145,7 @@ function scene(d){
     ctx.closePath()
     ctx.fill()
   }
-  for(let i=0;i<2;i++){
+  for(let i=0;flags.cups&&i<2;i++){
     const cx=d[59+i*2],cy=d[60+i*2]
     if(broken&(1<<i)){
       label('✧ ˚ ◇',cx,cy,14,'#fff')
@@ -153,9 +157,9 @@ function scene(d){
       oval(cx,cy-6,8,4,'#945438')
     }
   }
-  if(!(broken&4))label('🌿',312,310,23,ink)
-  if(!(broken&8))label('🥒',109,169,23,ink)
-  if(!(broken&16))label('🧶',51,364,24,ink)
+  if(flags.mint&&!(broken&4))label('🌿',312,310,23,ink)
+  if(flags.cucumber&&!(broken&8))label('🥒',109,169,23,ink)
+  if(flags.yarn&&!(broken&16))label('🧶',51,364,24,ink)
   if(noise>0){
     ctx.strokeStyle='#fff5c5'
     ctx.lineWidth=3
@@ -164,12 +168,13 @@ function scene(d){
     ctx.stroke()
     label('♪',nx,ny-20,20,ink)
   }
-  oval(lx,ly,10,10,'#ff364655')
+  if(flags.laser){oval(lx,ly,10,10,'#ff364655')
   oval(lx,ly,4,4,'#ff2a44')
-  oval(lx,ly,2,2,'white')
+  oval(lx,ly,2,2,'white')}
   const small=hidden && d[0]>180
-  crate(51,272,hidden&&!small)
-  if(picker.value==='6')crate(319,151,small,.76)
+  if(flags.boxes)crate(51,272,hidden&&!small)
+  if(flags.boxes&&d[67])crate(319,151,small,.76)
+  if(!flags.owner)return
   oval(x,y+6,21,16,'#58344155')
   oval(x,y,20,18,ink)
   oval(x,y,18,16,'#7765a4')
@@ -209,7 +214,7 @@ function reaction(d){
     }
     const badgeY=Math.max(5,Math.min(sy-46,top-26)-k*22)
     box(sx-23,badgeY,46,22,11,ink)
-    label('+'+d[54+id],sx,badgeY+16,15,'#ffdb68')
+    label('+'+d[68+id],sx,badgeY+16,15,'#ffdb68')
     ctx.restore()
   }
   if(sleeping){
@@ -217,7 +222,7 @@ function reaction(d){
     label('Z',headX+14+u*8,top-15*u,12+6*u,ink)
   }else if(state===2){
     label('♥',headX+18,top-6*Math.sin(t*5),22,'#e44c57')
-  }else if(state===3 && elapsed<45){
+  }else if(state===3 && (!d[64]||elapsed<d[64])){
     for(let i=0;i<3;i++){
       const a=t*5+i*2*Math.PI/3
       label('★',headX+21*Math.cos(a),top+6*Math.sin(a),16,'#ffdf54')
@@ -232,7 +237,7 @@ function kitten(d){
   ctx.scale(.79,-.79)
   ctx.translate(-120,-58)
   const bones=[]
-  for(let i=63;i<d.length;i+=9)bones.push(d.slice(i,i+9))
+  for(let i=95;i<d.length;i+=9)bones.push(d.slice(i,i+9))
   bones.sort((a,b)=>a[3]+a[7]-b[3]-b[7])
   const breed=picker.selectedIndex, coat=breeds[breed][2]
   for(const outline of [true,false]){
@@ -291,7 +296,7 @@ async function start(){
   const input={x:-1,y:0}
   let audio,tap,previousMask=0
   function enableSound(){
-    if(!window.AudioContext)return
+    if(!flags.sound||!window.AudioContext)return
     if(!audio){
       audio=new AudioContext()
       fetch('./tap.wav').then(r=>r.arrayBuffer()).then(b=>audio.decodeAudioData(b))
@@ -312,8 +317,8 @@ async function start(){
     pointer=null
     input.x=-1
   }
-  document.onpointerdown=e=>{
-    if(!e.isPrimary || e.button!==0 || e.target.closest('select,button,option'))return
+  canvas.onpointerdown=e=>{
+    if(run.paused || !e.isPrimary || e.button!==0)return
     pointer=e.pointerId
     canvas.setPointerCapture(pointer)
     aim(e)
@@ -325,15 +330,11 @@ async function start(){
   }
   window.onblur=release
   let previousBroken=0
-  function reset(){
-    release()
+  const run=campaign(Game,picker,breeds,release,()=>{
     previousBroken=previousMask=0
-    document.querySelector('#trait').textContent=breeds[picker.selectedIndex][1]
-    Game.Reset(picker.selectedIndex)
-  }
-  picker.onchange=document.querySelector('button').onclick=reset
+  })
   function chime(frequency){
-    if(!audio)return
+    if(!flags.sound||!audio)return
     const osc=audio.createOscillator(), gain=audio.createGain()
     osc.frequency.value=frequency
     gain.gain.value=.09
@@ -343,29 +344,40 @@ async function start(){
     osc.stop(audio.currentTime+.33)
   }
   let last=performance.now()
-  reset()
   function frame(now){
+    if(run.paused){last=now;requestAnimationFrame(frame);return}
     const d=Game.Step((now-last)/1000,input.x,input.y)
     last=now
     const [,,elapsed,state,mask,rx]=d
     const [value,,,,,watch,,,hidden,broken,,,,boost,jump,,,laser,wet,sun,energy,riding,capacity,weight]=d.slice(30,54)
-    kitchen(now/1000,mask!==0)
+    const [target,deadline,alert,trip]=d.slice(63,67)
+    const g=d.slice(73,90)
+    const ready=mask!==trip&&value>=target
+    kitchen(now/1000,ready)
     scene(d)
-    robot(rx,320)
+    drawGuards(ctx,d,g)
+    if(flags.robot)robot(rx,320)
     for(let i=0;i<5;i++){
       if(mask&(1<<i)||i===d[21])continue
       const x=d[11+2*i],y=d[12+2*i]
       food(x,y,now/1000,d[54+i])
       const tooHeavy=weight+(d[54+i]===600?4:d[54+i]===250?2:1)>capacity
       box(x-16,y+17,32,16,8,tooHeavy?'#ad3c42':ink)
-      label(tooHeavy?'超重':d[54+i],x,y+29,11,cream)
+      label(tooHeavy?'超重':d[68+i],x,y+29,11,cream)
     }
     if(input.x>=0 && state===1){
       oval(input.x,input.y-22,6,6,'#ffffffb0')
       oval(input.x,input.y-22,3,3,ink)
     }
-    if(!hidden){kitten(d);reaction(d)}
-    if((mask & ~previousMask) && tap){
+    if(!hidden){
+      ctx.save()
+      if(d[92]>0)ctx.globalAlpha=.55
+      kitten(d)
+      ctx.restore()
+      if(evolution)label('✦',d[0]+17,d[1]-50,16,'#ffea66')
+      reaction(d)
+    }
+    if(flags.sound && (mask & ~previousMask) && tap){
       const source=audio.createBufferSource()
       source.buffer=tap
       source.connect(audio.destination)
@@ -375,25 +387,39 @@ async function start(){
     if((broken & ~previousBroken)&16)chime(420)
     previousBroken=broken
     previousMask=mask
-    box(7,522,92,31,10,ink)
-    label('负重 '+weight+' / '+capacity,53,537,12,cream)
-    label('体力',27,549,9,cream)
-    box(40,543,48,4,2,'#526f70')
-    box(40,543,48*energy,4,2,'#8af2bd')
-    document.querySelector('#time').textContent=Math.max(0,Math.ceil(45-elapsed))+' 秒'
-    document.querySelector('#score').textContent='收益 '+(state===3?0:value)
-    picker.disabled=state===1
-    tip.textContent=state>=2?'换只猫或点重来再玩一局':
-      hidden?'藏好了，等主人走远再出发':watch===3?'撒娇成功！快溜':
-      watch===2?'主人追来了！快钻纸箱':jump>0?'吓一跳！':laser>0?'抓红点！':
-      riding?'松手搭便车，按住下车':wet?'踩水啦，慢一点':sun?'晒太阳恢复体力':
-      boost>0?'猫薄荷加速 '+Math.ceil(boost)+' 秒':d[42]>0?'有响声！小心主人过来':
-      weight>=capacity?'背包满了，快回窝':mask?'回橙色猫窝结算，或继续偷吃':'任意处拖动 · 猫跟在指尖左上方'
-    if(!state || state>=2){
-      const msg=!state?'偷到一件就能回窝':state===2?'成功撤离  +'+value:elapsed>=45?'天亮啦！收益清零':'被抓啦！收益清零'
-      box(83,211,194,44,16,ink)
-      label(msg,180,238,16,cream)
+    if(flags.load||flags.stamina)box(7,522,92,31,10,ink)
+    if(flags.load)label('负重 '+weight+' / '+capacity,53,flags.stamina?537:542,12,cream)
+    if(flags.stamina){
+      const line=flags.load?549:541
+      label('体力',27,line,9,cream)
+      box(40,line-6,48,4,2,'#526f70')
+      box(40,line-6,48*energy,4,2,'#8af2bd')
     }
+    if(flags.alert){
+      box(260,8,94,24,10,ink)
+      label('警觉 '+Math.floor(alert),307,21,11,cream)
+      box(269,25,76,3,2,'#537371')
+      box(269,25,alert*.76,3,2,alert>65?'#ff7154':'#ffcb56')
+    }
+    document.querySelector('#time').textContent=deadline?Math.max(0,Math.ceil(deadline-elapsed))+' 秒':'不限时'
+    document.querySelector('#score').textContent=target?value+' / '+target:'收益 '+value
+    const full=mask!==0&&d.slice(54,59).every((price,i)=>(mask&(1<<i))||weight+(price===600?4:price===250?2:1)>capacity)
+    tip.textContent=!state?(guardInfo(g)||'按住拖动 · 猫跟在指尖左上方'):
+      d[92]>0?'隐身 '+Math.ceil(d[92])+' 秒':d[93]>0?'敌人暂停 '+Math.ceil(d[93])+' 秒':
+      hidden?'藏好了，等敌人走远再出发':watch===3?'撒娇成功！快溜':
+      watch===2||g[5]>0||g[9]>0?'被追上了！快跑':g[15]?'摄像头发现你了！':jump>0?'吓一跳！':laser>0?'抓红点！':
+      riding?'松手搭便车，按住下车':wet?'踩水啦，慢一点':sun&&flags.stamina?'晒太阳恢复体力':
+      boost>0?'猫薄荷加速 '+Math.ceil(boost)+' 秒':d[42]>0?'有响声！小心敌人靠近':
+      ready?'目标达成，回窝撤离':trip===mask&&trip?'已卸货，再拿一件回窝':
+      full?(flags.again?'装不下了，回窝卸货':'无法达标，回窝放回食物再选'):
+      mask?(flags.again?'还差 '+(target-value)+' · 可回窝卸货':'还差 '+(target-value)+' · 留意负重'):'按住拖动，带食物回窝'
+    if(!state){
+      const sub=[home.best?'最佳 '+home.best+' 关':'',home.daily?'今日 · '+home.daily:''].filter(Boolean).join('  /  ')
+      box(39,211,282,sub?61:44,16,ink)
+      label(target?'偷够 '+target+' 金币后回窝':'偷到一件就能回窝',180,238,16,cream)
+      if(sub)label(sub,180,258,11,'#ffdb68')
+    }
+    run.update(d)
     requestAnimationFrame(frame)
   }
   frame(last)

@@ -13,10 +13,9 @@ public partial class Game
     const float Contact = .12f;
     static readonly (float x, float y)[] fish = [(78,415),(278,360),(64,196),(292,118),(185,259)];
 
-    public static void Main() => Reset(0);
+    public static void Main() => Begin(0,1,int.MaxValue,0,0,0);
 
-    [JSExport]
-    public static void Reset(int choice)
+    static void Reset(int choice)
     {
         SetupKitchen(choice);
         cat = new Animator { heading = -2.03f };
@@ -44,15 +43,17 @@ public partial class Game
                 if (cat.act != Act.meow && cat.act != Act.purr) cat.play(Act.meow);
                 else if (cat.finished) cat.play(Act.purr, true);
             }
-            else cat.play(elapsed >= 45 ? Act.sleep : Act.fall);
+            else cat.play(On(19) && elapsed >= deadline ? Act.sleep : Act.fall);
         }
         cat.step(dt);
         if (catching >= 0 && cat.t >= Contact && (collected & (1<<catching))==0)
         {
             collected |= 1<<catching;
             int price = Price(catching);
-            value += price;
+            value += Reward(catching);
+            if (price == 600) Alert(20);
             weight += Weight(catching);
+            PerkFood();
         }
         var frame = Rig.Build(cat.pose, skin, cat.heading + cat.spin, cat.eyes, -1, cat.time);
         var head = frame.u.headC;
@@ -62,6 +63,7 @@ public partial class Game
         // Click target and projected paw, then facial expression and animation timing.
         data.AddRange([catching,cat.t,frame.paw.x,frame.paw.y,cat.heading,(int)cat.eyes,cat.pose.mouth,Contact,cat.act == Act.sleep ? 1 : 0]);
         AddKitchen(data);
+        AddRun(data);
         foreach (var p in frame.prims)
             data.AddRange([p.info.x,p.a.x,p.a.y,p.a.z,p.a.w,p.b.x,p.b.y,p.b.z,p.b.w]);
         return data.ToArray();
@@ -74,7 +76,7 @@ public partial class Game
         for (int i=0; i<fish.Length; i++)
         {
             var p = fish[i];
-            if ((collected & (1 << i)) != 0 || weight + Weight(i) > Capacity || !Near(p.x, p.y, 34)) continue;
+            if ((collected & (1 << i)) != 0 || weight + Weight(i) > Capacity || !Near(p.x, p.y, Reach)) continue;
             catching = i;
             resting = 0;
             cat.heading = Atan2(y-22-p.y, p.x-x);
