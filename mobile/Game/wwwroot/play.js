@@ -81,6 +81,52 @@ function kitchen(t,ready){
   oval(180,494,47,25,'#b66b50')
   label('回窝',180,511,13,cream)
 }
+// Game.Step returns 11 gameplay values, 5 fish positions, 9 animation values, then bones.
+function reaction(d){
+  const [x,y,elapsed,state,mask,,hx,hy]=d
+  const [id,t,px,py,heading,,,,contact,sleeping]=d.slice(21,30)
+  const headX=x+.79*(hx-120), top=y-.79*(hy-58)-25
+  if(id>=0){
+    const ax=x+.79*(px-120), ay=y-.79*(py-58)
+    const sx=d[11+2*id], sy=d[12+2*id]
+    if(!(mask & (1<<id))){
+      const u=t/contact
+      fish(sx+(ax-sx)*u,sy+(ay-sy)*u-10*Math.sin(Math.PI*u),0)
+      return
+    }
+    const k=Math.min(1,(t-contact)/.3)
+    ctx.save()
+    ctx.globalAlpha=1-k*k
+    ctx.lineCap='round'
+    const angle=Math.atan2(-Math.sin(heading)*.42,Math.cos(heading))
+    for(let i=-2;i<=2;i++){
+      const a=angle+i*.5, r=7+k*13
+      ctx.beginPath()
+      ctx.moveTo(ax+r*Math.cos(a),ay+r*Math.sin(a))
+      ctx.lineTo(ax+(r+9)*Math.cos(a),ay+(r+9)*Math.sin(a))
+      for(const [color,width] of [[ink,4],['#ffdb68',2]]){
+        ctx.strokeStyle=color
+        ctx.lineWidth=width
+        ctx.stroke()
+      }
+    }
+    const badgeY=Math.max(5,Math.min(sy-46,top-26)-k*22)
+    box(sx-16,badgeY,32,22,11,ink)
+    label('+1',sx,badgeY+16,15,'#ffdb68')
+    ctx.restore()
+  }
+  if(sleeping){
+    const u=t%1
+    label('Z',headX+14+u*8,top-15*u,12+6*u,ink)
+  }else if(state===2){
+    label('♥',headX+18,top-6*Math.sin(t*5),22,'#e44c57')
+  }else if(state===3 && elapsed<45){
+    for(let i=0;i<3;i++){
+      const a=t*5+i*2*Math.PI/3
+      label('★',headX+21*Math.cos(a),top+6*Math.sin(a),16,'#ffdf54')
+    }
+  }
+}
 function kitten(d){
   const [x,y,,,,,hx,hy,fx,fz,open]=d
   oval(x,y,27,8,'#26564f55')
@@ -89,7 +135,7 @@ function kitten(d){
   ctx.scale(.79,-.79)
   ctx.translate(-120,-58)
   const bones=[]
-  for(let i=21;i<d.length;i+=9)bones.push(d.slice(i,i+9))
+  for(let i=30;i<d.length;i+=9)bones.push(d.slice(i,i+9))
   bones.sort((a,b)=>a[3]+a[7]-b[3]-b[7])
   for(const outline of [true,false]){
     for(const [part,a,b,,r,c,e,,s] of bones){
@@ -107,19 +153,47 @@ function kitten(d){
     for(const i of [-1,1]){
       const offset=fx*13+i*10
       if(Math.abs(offset)>20)continue
+      if(d[26]!==0){
+        labelEye(d[26],hx+offset,hy)
+        continue
+      }
       oval(hx+offset,hy,5,6*open+.5,'#ffc957')
       oval(hx+offset,hy,2,4*open,ink)
       oval(hx+offset-1,hy+2,1,open,'white')
     }
     oval(hx+fx*15,hy-6,2.8,1.9,'#ffa28e')
+    if(d[27]>.1)oval(hx+fx*15,hy-11,3,4*d[27],'#ffa28e')
   }
   ctx.restore()
+}
+function labelEye(mode,x,y){
+  ctx.strokeStyle='#ffc957'
+  ctx.lineWidth=2
+  ctx.beginPath()
+  if(mode===3){
+    ctx.moveTo(x-3,y-3);ctx.lineTo(x+3,y+3)
+    ctx.moveTo(x-3,y+3);ctx.lineTo(x+3,y-3)
+  }else{
+    ctx.moveTo(x-4,y)
+    ctx.quadraticCurveTo(x,y+(mode===1?7:-3),x+4,y)
+  }
+  ctx.stroke()
 }
 async function start(){
   const {dotnet}=await import('./_framework/dotnet.js')
   const runtime=await dotnet.create()
   const {Game}=await runtime.getAssemblyExports('Game.dll')
   const input={x:-1,y:0}
+  let audio,tap,previousMask=0
+  function enableSound(){
+    if(!window.AudioContext)return
+    if(!audio){
+      audio=new AudioContext()
+      fetch('./tap.wav').then(r=>r.arrayBuffer()).then(b=>audio.decodeAudioData(b))
+        .then(buffer=>tap=buffer).catch(console.warn)
+    }
+    if(audio.state==='suspended')audio.resume().catch(console.warn)
+  }
   function aim(e){
     const rect=canvas.getBoundingClientRect()
     input.x=Math.max(0,(e.clientX-rect.left-4)*360/canvas.clientWidth)
@@ -129,6 +203,7 @@ async function start(){
     if(!e.isPrimary)return
     canvas.setPointerCapture(e.pointerId)
     aim(e)
+    enableSound()
   }
   canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId))aim(e)}
   canvas.onlostpointercapture=()=>input.x=-1
@@ -144,11 +219,19 @@ async function start(){
     let count=0
     for(let i=0;i<5;i++){
       if(mask&(1<<i))count++
-      else fish(d[11+2*i],d[12+2*i],now/1000)
+      else if(i!==d[21])fish(d[11+2*i],d[12+2*i],now/1000)
     }
     robot(rx,320)
     robot(360-rx,168)
     kitten(d)
+    reaction(d)
+    if((mask & ~previousMask) && tap){
+      const source=audio.createBufferSource()
+      source.buffer=tap
+      source.connect(audio.destination)
+      source.start()
+    }
+    previousMask=mask
     document.querySelector('#time').textContent=Math.max(0,Math.ceil(45-elapsed))+' 秒'
     document.querySelector('#score').textContent='鱼干 '+count+'/5'
     tip.textContent=state>=2?'点右侧按钮再来一局':mask===31?'收齐啦！快回橙色猫窝':'拖动小猫捡鱼干，躲开机器人'
