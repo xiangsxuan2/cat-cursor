@@ -5,14 +5,6 @@ static class Vision
 {
     public const float HalfAngle=.64f;
     public const int Segments=56;
-    public static Body? Shelter(Point2 cat,List<Body> props,float extra)
-    {
-        foreach(var b in props)
-            if (b.Active && b.Spec.Shelter && Point2.Distance(b.Position,cat)<=b.Radius+23+extra)
-                return b;
-        return null;
-    }
-
     public static bool Sees(Point2 origin,float facing,float range,Point2 target,List<Body> props)
     {
         var delta=target-origin;

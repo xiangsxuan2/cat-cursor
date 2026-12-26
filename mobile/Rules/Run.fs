@@ -16,16 +16,6 @@ type Bag =
     member bag.Speed(burden: float32) =
         max 0.36f (1.0f - 0.055f * float32 bag.Weight * burden)
 
-module Pickup =
-    [<Literal>]
-    let Contact = 0.12f
-    [<Literal>]
-    let Duration = 0.45f
-
-    let CanStart gap reach = gap <= 27.0f + reach
-    // A swipe already in flight tolerates some movement.
-    let CanFinish distance radius reach = distance <= radius + 40.0f + reach
-
 type private State =
     | Ready
     | Playing of deposit:int * bag:Bag

@@ -18,7 +18,7 @@ static class Regression
         Check(!Vision.Sees(guard,MathF.PI,140,cat,[]),"behind owner");
         Check(!Vision.Sees(guard,0,140,cat,[crate]),"cover");
         Check(FloorPlan.Ray(guard,Point2.UnitX,140,[crate])==35,"fan clips to edge");
-        Check(Vision.Shelter(new(194,200),[crate],0)==crate,"hide by box");
+        Check(new Swipe(new Run()).Plan(new(194,200),null,[crate],0).Shelter==crate,"hide by box");
         Check(Vision.Sees(guard,0,140,new(180,250),[crate]),"visible beside cover");
         var owner=new Owner(guard,cat);
         var ears=new Hearing();
@@ -87,6 +87,38 @@ static class Regression
         Check(swipe.Tick(.01f,cat,[fish,other],0,true) && swipe.Paw==other,"next swipe");
         swipe.Tick(.12f,new(86,200),[other],0,false);
         Check(!other.Taken && swipe.Paw==null,"out of contact reach");
+    }
+
+    static void InteractionOrder()
+    {
+        Point2 cat=new(100,200);
+        Body box=new(new(Art.Box,20,Shelter:true),new(143,200));
+        Body closer=new(box.Spec,new(130,200));
+        Body fish=new(new(Art.Fish,12,Value:100,Weight:1),new(130,200));
+        Body gold=new(new(Art.Gold,16,Value:600,Weight:4),new(132,200));
+        List<Body> props=[box,closer,fish,gold];
+        var run=new Run();
+        run.Start();
+        var swipe=new Swipe(run);
+        Check(swipe.Plan(cat,null,props,0).Shelter==box,"first eligible box at boundary");
+        box.Broken=true;
+        Check(swipe.Plan(cat,null,props,0).Shelter==closer,"skip broken shelter");
+        Check(swipe.Plan(new(86,200),null,props,0).Shelter==null,"outside shelter");
+        Check(swipe.Plan(new(86,200),null,props,1).Shelter==closer,"extended shelter boundary");
+        var hidden=swipe.Plan(cat,null,props,0);
+        Check(!hidden.Collecting,"shelter blocks new swipe");
+        Check(swipe.Plan(cat,null,[fish],0).Collecting,"release without shelter");
+        Check(!swipe.Plan(cat,new(124,200),props,0).Collecting,"laser threshold exclusive");
+        var aimed=swipe.Plan(cat,new(123.99f,200),props,0);
+        Check(aimed.Shelter==null && aimed.Collecting,"nearby laser leaves shelter and permits swipe");
+        Check(swipe.Tick(.01f,cat,props,0,aimed.Collecting) && swipe.Paw==gold,"nearest edge wins over nearest center");
+        swipe.Tick(.12f,cat,props,0,hidden.Collecting);
+        Check(gold.Taken && run.Bag.Value==600,"disabling new swipes preserves contact");
+        swipe.Tick(.34f,cat,props,0,hidden.Collecting);
+        Check(swipe.Paw==null && swipe.Progress>.45f,"retain elapsed time until next collection");
+        Check(swipe.Tick(.01f,cat,props,0,true) && swipe.Paw==fish,"skip taken food");
+        swipe.Clear();
+        Check(swipe.Paw==null && swipe.Progress==0,"settlement resets swipe");
     }
 
     static void Home()
@@ -165,6 +197,7 @@ static class Regression
         SightAndSound();
         LaserAndContacts();
         Pickup();
+        InteractionOrder();
         Home();
         Layouts();
         Console.WriteLine($"PASS: {checks} gameplay checks");

@@ -54,7 +54,8 @@ sealed class Kitchen
             hearing.Begin(dt);
             cat.Move(dt,target,296*trait.Speed*Session.Bag.Speed(trait.Burden),props,trait.Response);
             hearing.Contacts(cat.Position,props,trait.Sound*trait.Lure);
-            shelter=target.HasValue ? null : Vision.Shelter(cat.Position,props,trait.Hide);
+            var intent=swipe.Plan(cat.Position,target,props,trait.Hide);
+            shelter=intent.Shelter;
             bool safe=AtNest;
             bool caught=false;
             foreach(var owner in owners)
@@ -62,8 +63,7 @@ sealed class Kitchen
             Session.Resolve(safe,caught,props.Exists(b=>b.Active && b.Spec.Value>0));
             if (Session.Phase==Phase.Playing)
             {
-                bool collecting=shelter==null && (target==null || Point2.Distance(target.Value,cat.Position)<24);
-                bool started=swipe.Tick(dt,cat.Position,props,trait.Reach,collecting);
+                bool started=swipe.Tick(dt,cat.Position,props,trait.Reach,intent.Collecting);
                 Animate(dt,started);
             }
             else swipe.Clear();
