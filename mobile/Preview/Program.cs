@@ -9,7 +9,10 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions { WebRootPa
 builder.WebHost.UseUrls(url);
 var app = builder.Build();
 app.UseDefaultFiles();
-app.UseStaticFiles();
+// The preview directory is republished in place, often while phones stay connected.
+app.UseStaticFiles(new StaticFileOptions {
+    OnPrepareResponse = context => context.Context.Response.Headers.CacheControl = "no-store"
+});
 app.Lifetime.ApplicationStarted.Register(() => {
     File.WriteAllBytes("join.png", PngByteQRCodeHelper.GetQRCode(url, QRCodeGenerator.ECCLevel.M, 10));
     Console.WriteLine($"Mobile preview: {url}  QR: join.png");

@@ -1,7 +1,7 @@
-import {score} from './music.js'
-import {decodeFrame} from './frame.js'
-import {campaign,breeds} from './run.js'
-import {drawVision} from './guards.js'
+import {score} from './music.js?v=acting2'
+import {decodeFrame} from './frame.js?v=acting2'
+import {campaign,breeds} from './run.js?v=acting2'
+import {drawVision} from './guards.js?v=acting2'
 const canvas = document.querySelector('canvas'), ctx = canvas.getContext('2d')
 const tip = document.querySelector('#tip')
 ctx.scale(2,2)
@@ -259,9 +259,12 @@ function labelEye(mode,x,y){
   }
   ctx.stroke()
 }
-async function start(){
-  const {dotnet}=await import('./_framework/dotnet.js')
+export async function start(){
+  tip.textContent='加载游戏引擎'
+  const {dotnet}=await import('./_framework/dotnet.js?v=acting2')
+  tip.textContent='启动游戏引擎'
   const runtime=await dotnet.create()
+  tip.textContent='加载关卡'
   const {Game}=await runtime.getAssemblyExports('Game.dll')
   const input={x:-1,y:0}
   let audio,tap,previousCount=0
@@ -400,6 +403,6 @@ async function start(){
     run.update(d)
     requestAnimationFrame(frame)
   }
+  tip.textContent='绘制小猫'
   frame(last)
 }
-start().catch(e=>{tip.textContent='加载失败，请刷新页面';console.error(e)})
