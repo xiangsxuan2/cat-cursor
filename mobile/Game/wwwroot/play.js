@@ -1,3 +1,4 @@
+import {score} from './music.js'
 import {decodeFrame} from './frame.js'
 import {campaign,breeds} from './run.js'
 import {drawVision} from './guards.js'
@@ -231,31 +232,44 @@ async function start(){
   const {Game}=await runtime.getAssemblyExports('Game.dll')
   const input={x:-1,y:0}
   let audio,tap,previousCount=0
+  let muted=false,alert=false
+  const sound=document.getElementById('sound')
+  function status(){
+    sound.textContent=muted?'声音关':audio?.state==='running'?'声音开':'开启声音'
+  }
   function syncSound(){
-    if(run.muted||document.hidden){
+    if(muted||document.hidden){
       audio?.suspend().catch(console.warn)
+      status()
       return
     }
-    if(!window.AudioContext)return
-    if(!audio){
-      audio=new AudioContext()
-      async function load(path){
-        const response=await fetch(path)
-        if(!response.ok)throw new Error(path+' '+response.status)
-        return audio.decodeAudioData(await response.arrayBuffer())
+    try{
+      if(!audio||audio.state==='closed'){
+        const Context=window.AudioContext||window.webkitAudioContext
+        audio=new Context()
+        audio.onstatechange=status
+        score(audio,()=>alert)
+        const context=audio
+        fetch('./tap.wav').then(r=>r.arrayBuffer()).then(b=>context.decodeAudioData(b))
+          .then(buffer=>tap=buffer).catch(console.warn)
       }
-      load('./tap.wav').then(buffer=>tap=buffer).catch(console.warn)
-      load('./tiptoe.mp3').then(buffer=>{
-        const music=audio.createBufferSource(), volume=audio.createGain()
-        music.buffer=buffer
-        music.loop=true
-        volume.gain.value=.38
-        music.connect(volume).connect(audio.destination)
-        music.start()
-      }).catch(console.warn)
+      // Call resume in the gesture itself, including after iOS interruptions.
+      audio.resume().then(status).catch(console.warn)
+      status()
+    }catch(error){
+      sound.textContent='声音不可用'
+      console.warn(error)
     }
-    if(audio.state!=='running')audio.resume().catch(console.warn)
   }
+  sound.onclick=()=>{
+    muted=!muted&&audio?.state==='running'
+    syncSound()
+  }
+  function unlock(){
+    if(!muted&&audio?.state!=='running')syncSound()
+  }
+  canvas.addEventListener('touchend',unlock)
+  canvas.addEventListener('click',unlock)
   // Offset touch only, so the fingertip never hides the laser while aiming.
   function aim(e){
     const r=canvas.getBoundingClientRect()
@@ -275,21 +289,21 @@ async function start(){
     pointer=e.pointerId
     canvas.setPointerCapture(pointer)
     aim(e)
-    syncSound()
+    unlock()
   }
   document.onpointermove=e=>{if(e.pointerId===pointer)aim(e)}
   document.onpointerup=document.onpointercancel=canvas.onlostpointercapture=e=>{
     if(e.pointerId===pointer){
-      if(e.type==='pointerup'&&audio?.state==='suspended')syncSound()
+      if(e.type==='pointerup')unlock()
       release()
     }
   }
   window.onblur=release
-  const run=campaign(Game,picker,release,syncSound)
+  const run=campaign(Game,picker,release)
   document.addEventListener('visibilitychange',()=>{if(audio)syncSound()})
   let previousNoise=0
   function chime(frequency){
-    if(run.muted||!audio)return
+    if(muted||!audio)return
     const osc=audio.createOscillator(), gain=audio.createGain()
     osc.frequency.value=frequency
     gain.gain.value=.09
@@ -309,6 +323,7 @@ async function start(){
     const d=decodeFrame(Game.Step((now-last)/1000,input.x,input.y))
     last=now
     const {props,owners,value,weight,state,noise,nx,ny}=d
+    alert=owners.some(o=>o.mode===2)
     const hidden=props.some(b=>b.hidden)
     kitchen(run.level,value>0)
     drawVision(ctx,owners)
@@ -330,7 +345,7 @@ async function start(){
     }
     if(input.x>=0&&state===1)laser(input.x,input.y,now)
     const count=props.filter(b=>b.taken).length
-    if(!run.muted&&count>previousCount&&tap){
+    if(!muted&&count>previousCount&&tap){
       const source=audio.createBufferSource()
       source.buffer=tap
       source.connect(audio.destination)
@@ -344,7 +359,7 @@ async function start(){
       label('负重 '+weight,47,538,13,cream)
     }
     tip.textContent=!state?hints[(run.level-1)%hints.length]:
-      hidden?'藏好了，拖动离开纸箱':owners.some(o=>o.mode===2)?'被发现了！躲到家具后面':
+      hidden?'藏好了，拖动离开纸箱':alert?'被发现了！躲到家具后面':
       noise>0?'响声会引来附近的主人':d.safe?'猫窝安全 · 拖动红点出发':
       value?'带回猫窝，或继续拿 · 越重跑得越慢':
       props.some(b=>b.art===3)?'纸箱旁松手藏身 · 碰杯引开主人':'把红点停在食物上，猫咪会伸爪拾取'

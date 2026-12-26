@@ -19,11 +19,7 @@ globalThis.document={createElement:element,getElementById:get}
 const picker={selectedIndex:0}
 const calls=[]
 const game={Begin:(...args)=>calls.push(args),Decide:again=>calls.push(again)}
-const muteChanges=[]
-const run=campaign(game,picker,()=>{},()=>muteChanges.push(run.muted))
-get('sound').onclick()
-get('sound').onclick()
-assert.deepEqual(muteChanges,[true,false])
+const run=campaign(game,picker,()=>{})
 const panel=get('panel')
 const click=text=>panel.buttons.find(b=>b.textContent===text).onclick()
 assert.deepEqual(calls.pop(),[0,1])
