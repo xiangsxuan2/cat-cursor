@@ -21,15 +21,6 @@ sealed class Owner
 
     public bool Tick(float dt,Point2 cat,bool concealed,float range,List<Body> props,Hearing hearing)
     {
-        // Moving cover can displace a guard. Never observe from inside cover.
-        foreach(var b in props)
-        {
-            if (!b.Active || !b.Spec.Cover) continue;
-            var offset=Position-b.Position;
-            if (offset.Length()<b.Radius+Radius)
-                Position=b.Position+(offset.Length()>.01f ? Point2.Normalize(offset) : Point2.UnitX)*(b.Radius+Radius);
-        }
-        Position=FloorPlan.Clamp(Position,Radius);
         timer-=dt;
         if (!concealed && Vision.Sees(Position,Angle,range,cat,props))
         {

@@ -55,19 +55,17 @@ for(let stage=1;stage<=20;stage++){
   Game.Begin(0,stage)
   const n=(stage-1)%10+1
   const turn=x=>stage>10?360-x:x
-  const edge=n>=9||stage===16
-  const target=move().props[n>=9?3:n===8?1:0]
+  const edge=n>=6
+  const lane=turn(n===6?330:30)
+  const target=move().props[n<=5?0:n===6||n===8?1:3]
   const walk=(x,y,frames)=>{
     let d
     for(let i=0;i<frames;i++)d=decodeFrame(Game.Step(.04,x,y))
     return d
   }
-  if(stage===6)walk(318,380,14)
-  if(stage>=19)walk(180,496,12)
-  if(edge)walk(turn(30),390,15)
+  if(edge)walk(lane,390,15)
   walk(target.x,target.y,edge?26:40)
-  if(stage===6)walk(318,380,24)
-  if(edge)walk(turn(30),390,24)
+  if(edge)walk(lane,390,24)
   const result=walk(180,496,45)
   assert.equal(result.state,2,'home at stage '+stage)
   assert.ok(result.deposit>0)

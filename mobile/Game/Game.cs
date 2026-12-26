@@ -49,8 +49,8 @@ sealed class Kitchen
         if (Exit.State==Phase.Playing)
         {
             hearing.Begin(dt);
-            cat.Move(dt,target,296*trait.Speed*bag.Speed(trait.Burden));
-            Push.Step(dt,cat,props,trait,hearing.Emit);
+            cat.Move(dt,target,296*trait.Speed*bag.Speed(trait.Burden),props,trait.Response);
+            hearing.Contacts(cat.Position,props,trait.Sound*trait.Lure);
             shelter=target.HasValue ? null : Vision.Shelter(cat.Position,props,trait.Hide);
             bool safe=Extraction.Safe(cat.Position);
             bool caught=false;

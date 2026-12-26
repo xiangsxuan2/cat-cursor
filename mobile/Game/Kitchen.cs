@@ -2,20 +2,18 @@ global using Point2 = System.Numerics.Vector2;
 using static System.MathF;
 
 // A prop's picture is independent of the capabilities consumed by each system.
-enum Art { Fish, Salmon, Gold, Box, Cup, Yarn, Table, Stool, Robot }
-record Spec(Art Art, float Radius, float Mass = 0, bool Cover = false, bool Shelter = false,
-    float Noise = 0, float Fragility = 0, float Drag = 10, int Value = 0, int Weight = 0,
-    float Motor = 0);
+enum Art { Fish, Salmon, Gold, Box, Cup, Table, Stool }
+record Spec(Art Art, float Radius, bool Cover = false, bool Shelter = false,
+    float Noise = 0, bool Breakable = false, int Value = 0, int Weight = 0);
 
 sealed class Body(Spec spec, Point2 position)
 {
     public readonly Spec Spec = spec;
-    public Point2 Position = position, Velocity;
+    public readonly Point2 Position = position;
     public bool Broken, Taken;
     public bool Active => !Broken && !Taken;
     public float Radius => Spec.Radius;
-    public float Cooldown;
-    public float Direction = 1;
+    public bool Touching;
 }
 
 static class FloorPlan
@@ -49,11 +47,11 @@ static class FloorPlan
     public static Point2 Heading(float angle) => new(Cos(angle),Sin(angle));
 }
 
-record Trait(float Speed=1, float Burden=1, float Reach=0, float Push=1, float Sound=1,
+record Trait(float Speed=1, float Burden=1, float Reach=0, float Response=1, float Sound=1,
     float Sight=1, float Hide=0, float Lure=1)
 {
     public static readonly Trait[] Cats = [
-        new(Burden:.65f), new(Sight:.8f), new(Speed:1.12f), new(Push:1.6f),
+        new(Burden:.65f), new(Sight:.8f), new(Speed:1.12f), new(Response:1.6f),
         new(Sound:.65f), new(Reach:11), new(Hide:14), new(Lure:1.5f)
     ];
 }

@@ -55,20 +55,22 @@ function food(x,y,t,price){
   label('✦',19,-9,13,'#fff8c5')
   ctx.restore()
 }
-function robot(x,y){
-  oval(x,y+6,23,20,'#243b4144')
-  oval(x,y+2,22,21,ink)
-  oval(x,y-2,20,19,'#536379')
-  oval(x,y-4,17,15,'#8391a1')
-  box(x-15,y-8,30,13,6,ink)
-  for(const i of [-1,1]){
-    ctx.save()
-    ctx.translate(x+i*7,y-2)
-    ctx.rotate(-i*.38)
-    box(-4,-2,8,4,2,'#ff7567')
-    ctx.restore()
-  }
-  oval(x,y-15,4,3,'#ff766d')
+function laser(x,y,now){
+  const pulse=Math.sin(now*.009)
+  ctx.save()
+  ctx.shadowColor='#ff103e'
+  ctx.shadowBlur=18
+  oval(x,y,12+pulse,12+pulse,'#ff244633')
+  oval(x,y,7,7,'#ff163f88')
+  oval(x,y,4.6,4.6,'#ed002c')
+  ctx.shadowBlur=0
+  oval(x,y,2.2,2.2,'#fff7e9')
+  ctx.strokeStyle='#ff214c99'
+  ctx.lineWidth=1.2
+  ctx.beginPath()
+  ctx.arc(x,y,10+pulse*1.5,0,2*Math.PI)
+  ctx.stroke()
+  ctx.restore()
 }
 function kitchen(level,ready){
   for(let i=0;i<9;i++)for(let j=0;j<14;j++)
@@ -132,7 +134,6 @@ function prop(b,d,time){
     return
   }
   if(art===3)return crate(x,y,hidden)
-  if(art===8)return robot(x,y)
   if(broken)return label('✧ ˚ ◇',x,y,14,'#fff')
   oval(x,y+5,r+2,r,'#244d452d')
   if(art===4){
@@ -141,22 +142,12 @@ function prop(b,d,time){
     box(x-10,y-9,21,22,5,ink)
     box(x-8,y-7,17,18,4,'#fff5e2')
     oval(x,y-6,8,4,'#945438')
-  }else if(art===5){
-    oval(x,y,13,13,ink)
-    oval(x,y,11,11,'#dc526b')
-    ctx.strokeStyle='#ffb6a5'
-    ctx.lineWidth=1.6
-    for(const i of [-1,0,1]){
-      ctx.beginPath()
-      ctx.ellipse(x,y,5,10,.6+i*.54,0,2*Math.PI)
-      ctx.stroke()
-    }
   }else{
     oval(x,y+3,r,r,ink)
     oval(x,y,r-2,r-2,'#a45835')
     oval(x,y-3,r-3,r-3,'#ecad6a')
     oval(x,y-3,r-7,r-7,'#d98b51')
-    if(art===6){
+    if(art===5){
       oval(x,y-5,24,24,cream)
       oval(x,y-5,19,19,'#f0d8a6')
       for(const [a,b,c] of [[-9,0,'#b4ba48'],[9,0,'#ec8736'],[0,-11,'#dc493a']]){
@@ -249,13 +240,14 @@ async function start(){
     }
     if(audio.state==='suspended')audio.resume().catch(console.warn)
   }
-  // Keep the target above and left of the finger, tapering at the far edges.
+  // Offset touch only, so the fingertip never hides the laser while aiming.
   function aim(e){
     const r=canvas.getBoundingClientRect()
     const x=(e.clientX-r.left-canvas.clientLeft)*360/canvas.clientWidth
     const y=(e.clientY-r.top-canvas.clientTop)*560/canvas.clientHeight
-    input.x=Math.max(27,Math.min(333,x-Math.min(40,(360-x)*.65)))
-    input.y=Math.max(72,Math.min(533,y-Math.min(58,(560-y)*.7)))
+    const touch=e.pointerType==='touch'
+    input.x=Math.max(23,Math.min(337,x-(touch?Math.min(40,(360-x)*.65):0)))
+    input.y=Math.max(72,Math.min(533,y-(touch?Math.min(58,(560-y)*.7):0)))
   }
   let pointer=null
   function release(){
@@ -286,11 +278,11 @@ async function start(){
     osc.start()
     osc.stop(audio.currentTime+.33)
   }
-  const hints=['拖动猫咪，靠近食物松手 · 带一件回窝就能撤离',
-      '纸箱旁松手藏身，按住拖动出来','推杯子制造声音，引开主人',
-      '把毛线球推向杯子，隔空引开主人','绕到餐桌背后，甩开追捕',
-      '凳子能挡住视线，推动它会发出响声','推纸箱调整藏身位置',
-      '两名主人各自巡逻，留意交叉视野','扫地机器人也能推东西','黄金罐头很重，记得规划回家的路']
+  const hints=['按住拖动激光红点 · 带一件食物回窝就能撤离',
+      '纸箱旁松手藏身，按住拖动出来','碰碎杯子，响声会引来主人',
+      '碰杯引开主人，从另一边绕过去','绕到餐桌背后，甩开追捕',
+      '凳子能挡住视线，碰到它会发出响声','两个纸箱都能藏身，靠近后松手',
+      '两名主人各自巡逻，留意交叉视野','等主人转身，再沿桌边穿过厨房','黄金罐头很重，记得规划回家的路']
   let last=performance.now()
   function frame(now){
     if(run.paused){last=now;requestAnimationFrame(frame);return}
@@ -310,16 +302,13 @@ async function start(){
       label('♪',nx,ny-19,19,ink)
     }
     for(const person of owners)owner(person)
-    if(input.x>=0&&state===1){
-      oval(input.x,input.y,6,6,'#ffffffb0')
-      oval(input.x,input.y,3,3,ink)
-    }
     if(!hidden){
       kitten(d)
       if(d.sleeping)label('Z',d.x+18,d.y-64,16,ink)
       const caught=props.find(b=>b.paw&&b.taken)
       if(caught)label('+'+caught.price,d.x,Math.max(65,d.y-65),16,ink)
     }
+    if(input.x>=0&&state===1)laser(input.x,input.y,now)
     const count=props.filter(b=>b.taken).length
     if(!run.muted&&count>previousCount&&tap){
       const source=audio.createBufferSource()
@@ -336,9 +325,9 @@ async function start(){
     }
     tip.textContent=!state?hints[(run.level-1)%hints.length]:
       hidden?'藏好了，拖动离开纸箱':owners.some(o=>o.mode===2)?'被发现了！躲到家具后面':
-      noise>0?'响声会引来附近的主人':d.safe?'猫窝安全 · 拖动出发':
+      noise>0?'响声会引来附近的主人':d.safe?'猫窝安全 · 拖动红点出发':
       value?'带回猫窝，或继续拿 · 越重跑得越慢':
-      props.some(b=>b.art===3)?'纸箱旁松手藏身 · 推动杯子引开主人':'避开扇形视野，靠近食物松手拾取'
+      props.some(b=>b.art===3)?'纸箱旁松手藏身 · 碰杯引开主人':'把红点停在食物上，猫咪会伸爪拾取'
     run.update(d)
     requestAnimationFrame(frame)
   }

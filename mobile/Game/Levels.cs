@@ -1,15 +1,13 @@
 // Layouts only choose positions and patrol routes. No level-specific gameplay code.
 static class Levels
 {
-    static readonly Spec Fish = new(Art.Fish,12,1,Value:100,Weight:1);
-    static readonly Spec Salmon = new(Art.Salmon,13,2,Value:250,Weight:2);
-    static readonly Spec Gold = new(Art.Gold,16,4,Value:600,Weight:4);
-    static readonly Spec Box = new(Art.Box,23,2,Cover:true,Shelter:true);
+    static readonly Spec Fish = new(Art.Fish,12,Value:100,Weight:1);
+    static readonly Spec Salmon = new(Art.Salmon,13,Value:250,Weight:2);
+    static readonly Spec Gold = new(Art.Gold,16,Value:600,Weight:4);
+    static readonly Spec Box = new(Art.Box,23,Cover:true,Shelter:true);
     static readonly Spec Table = new(Art.Table,45,Cover:true);
-    static readonly Spec Cup = new(Art.Cup,10,.6f,Noise:290,Fragility:70);
-    static readonly Spec Ball = new(Art.Yarn,12,.4f,Drag:1.3f);
-    static readonly Spec Stool = new(Art.Stool,19,3,Cover:true,Noise:150);
-    static readonly Spec Robot = new(Art.Robot,19,Motor:58,Noise:175);
+    static readonly Spec Cup = new(Art.Cup,10,Noise:290,Breakable:true);
+    static readonly Spec Stool = new(Art.Stool,19,Cover:true,Noise:150);
 
     public static (List<Body> Props, List<Owner> Owners) Create(int stage)
     {
@@ -35,13 +33,12 @@ static class Levels
         Route(aisle>=300 ? 132 : 64,aisle,296,aisle);
         if (layout>=2) Put(Box,85,320);
         if (layout>=3) Put(Cup,248,336);
-        if (layout>=4) { Put(Ball,130,370); Put(Cup,130,295); }
+        if (layout>=4) Put(Cup,130,295);
         if (layout>=5) Put(Table,185,267);
         if (layout>=6) { Put(Stool,271,209); Put(Cup,48,218); }
         if (layout>=7) Put(Box,214,410);
         if (layout>=8) Route(304,147,122,112);
-        if (layout>=9) Put(Robot,48,382);
-        if (layout==10) { Put(Gold,225,100); Put(Ball,311,296); Put(Cup,165,130); }
+        if (layout==10) { Put(Gold,225,100); Put(Cup,165,130); }
         return (props,owners);
     }
 }

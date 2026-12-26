@@ -10,15 +10,14 @@ static class Regression
 
     static void SightAndSound()
     {
-        var crate=new Body(new(Art.Box,20,2,Cover:true,Shelter:true),new(155,200));
+        var crate=new Body(new(Art.Box,20,Cover:true,Shelter:true),new(155,200));
         Point2 guard=new(100,200), cat=new(210,200);
         Check(Vision.Sees(guard,0,140,cat,[]),"in fan");
         Check(!Vision.Sees(guard,MathF.PI,140,cat,[]),"behind owner");
         Check(!Vision.Sees(guard,0,140,cat,[crate]),"cover");
         Check(FloorPlan.Ray(guard,Point2.UnitX,140,[crate])==35,"fan clips to edge");
         Check(Vision.Shelter(new(194,200),[crate],0)==crate,"hide by box");
-        crate.Position.Y+=60;
-        Check(Vision.Sees(guard,0,140,cat,[crate]),"moving cover reveals cat");
+        Check(Vision.Sees(guard,0,140,new(180,250),[crate]),"visible beside cover");
         var owner=new Owner(guard,cat);
         var ears=new Hearing();
         owner.Tick(.01f,cat,false,140,[],ears);
@@ -36,47 +35,37 @@ static class Regression
         Check(close.Tick(.01f,new(109,200),false,140,[],ears),"close capture");
     }
 
-    static void Chain()
+    static void LaserAndContacts()
     {
         var (props,owners)=Levels.Create(4);
-        var ball=props.Single(p=>p.Spec.Art==Art.Yarn);
         var cup=props.Single(p=>p.Spec.Art==Art.Cup && p.Position.X==130);
-        var m=new Movement{Position=new(130,409)};
         var ears=new Hearing();
-        for(int i=0;i<65 && !cup.Broken;i++)
-        {
-            ears.Begin(.01f);
-            m.Move(.01f,i<9 ? new Point2(130,200) : null,296);
-            Push.Step(.01f,m,props,new Trait(),ears.Emit);
-        }
-        Check(ball.Position.Y<350 && cup.Broken,"push yarn into cup");
-        Check(m.Position.Y>340,"remote collision");
+        ears.Contacts(cup.Position,props,1);
+        Check(cup.Broken && props.Count(b=>b.Broken)==1,"single cup contact");
         var owner=owners[0];
-        owner.Tick(.01f,m.Position,false,139,props,ears);
-        Check(owner.Mode==Watch.Investigate && owner.Goal==cup.Position,"chain draws owner");
+        owner.Tick(.01f,cup.Position,false,139,props,ears);
+        Check(owner.Mode==Watch.Investigate && owner.Goal==cup.Position,"cup draws owner");
+        ears.Begin(.01f);
+        ears.Contacts(cup.Position,props,1);
+        Check(ears.Listen(cup.Position)==null,"no repeat break");
+
         var desk=new Body(new(Art.Table,38,Cover:true),new(200,240));
-        m.Position=new(200,330);
-        for(int i=0;i<100;i++)
-        {
-            m.Move(.01f,new(200,170),296);
-            Push.Step(.01f,m,[desk],new(),ears.Emit);
-        }
+        var m=new Movement{Position=new(200,330)};
+        for(int i=0;i<100;i++) m.Move(.01f,new(200,170),296,[desk]);
         Check(m.Position.Y>=292.9f && desk.Position.Y==240,"solid desk");
-        var food=new Body(new(Art.Fish,12,1,Value:100,Weight:1),new(200,240));
-        m.Position=new(200,300);
-        for(int i=0;i<30;i++)
-        {
-            m.Move(.01f,new(200,150),296);
-            Push.Step(.01f,m,[food],new(),ears.Emit);
-        }
-        Check(food.Position.Y<210 && !food.Taken,"push food");
+        var food=new Body(new(Art.Fish,12,Value:100,Weight:1),new(200,240));
+        for(int i=0;i<30;i++) m.Move(.01f,new(200,150),296,[food]);
+        Check(m.Position.Y<220 && food.Position.Y==240,"food stays in place");
+        var stop=m.Position;
+        m.Move(.01f,null,296,[food]);
+        Check(m.Position==stop && m.Velocity==Point2.Zero,"release stops pursuit");
     }
 
     static void Home()
     {
         var bag=new Carry();
         var exit=new Extraction();
-        Body gold=new(new(Art.Gold,16,4,Value:600,Weight:4),new(60,130));
+        Body gold=new(new(Art.Gold,16,Value:600,Weight:4),new(60,130));
         exit.Start();
         exit.Resolve(true,true,bag,true);
         Check(exit.State==Phase.Playing,"safe and empty");
@@ -123,7 +112,7 @@ static class Regression
             for(int i=0;i<900;i++)
             {
                 ears.Begin(.01f);
-                Push.Step(.01f,cat,props,new(),ears.Emit);
+                ears.Contacts(cat.Position,props,1);
                 foreach(var owner in owners)
                     Check(!owner.Tick(.01f,cat.Position,true,139,props,ears) && float.IsFinite(owner.Angle),"idle patrol");
             }
@@ -132,7 +121,7 @@ static class Regression
     public static void Main()
     {
         SightAndSound();
-        Chain();
+        LaserAndContacts();
         Home();
         Layouts();
         Console.WriteLine($"PASS: {checks} gameplay checks");
