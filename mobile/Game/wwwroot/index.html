@@ -2,38 +2,25 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="icon" href="data:,">
-<title>猫猫大暴走 · 客厅拆迁队</title>
+<link rel="icon" href="data:,"><title>猫猫大劫案 · 午夜厨房</title>
 <style>
-*{box-sizing:border-box;touch-action:manipulation}
-body{margin:0;background:radial-gradient(ellipse at top,#31585b,#112a34);color:#fff2cc;font:bold 15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh;user-select:none}
-main{width:min(96vw,calc((100dvh - 136px)*.64),490px)}
-header,aside,footer{display:flex;align-items:center;justify-content:space-between;padding:6px 3px;gap:6px}
-h1{font-size:clamp(16px,5vw,24px);margin:0}
-button,select,a{cursor:pointer;color:inherit;font:inherit;border:0;border-radius:12px;background:#ffffff18;padding:6px 10px;text-decoration:none}
-option{color:#243b41}
-button{color:#243b41;background:#ffdb75;flex:none}
-aside,footer{font-size:clamp(11px,3.4vw,14px)}
-#bill{color:#ffdb75;font-size:18px}
-section{position:relative;overflow:hidden;border-radius:20px;box-shadow:0 6px 0 #102830}
-canvas{display:block;width:100%;touch-action:none;background:#efc18a}
-#panel:not([hidden]){position:absolute;inset:0;background:#102830bf;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2%;text-align:center;touch-action:none}
-h2,p{margin:0}h2{color:#ffda6e;font-size:clamp(20px,6vw,30px)}
-p{white-space:pre-line;line-height:1.8;font-size:14px}
-#panel button{width:82%;padding:3%;font-size:16px;background:#fff1cf;box-shadow:0 4px 0 #b87b49}
-#panel button:first-of-type{background:#ffda6e}
-small{display:block;font-size:12px;margin-top:3px}
-footer{padding-top:12px}
-@media(max-height:620px){main{width:min(96vw,calc((100dvh - 110px)*.64))}header,aside,footer{font-size:11px;padding:4px}h1,#bill{font-size:14px}}
+*{box-sizing:border-box}body{margin:0;background:#173c40;color:#fff5cf;font:bold 16px system-ui;display:grid;place-items:center;height:100vh;height:100dvh;overflow:hidden;user-select:none;touch-action:none}
+main{width:min(96vw,calc((100dvh - 158px)*.64),480px);text-align:center}header,footer{display:flex;align-items:center;justify-content:space-between;padding:9px 5px}
+h1{margin:0;font-size:clamp(18px,3.3dvh,28px);letter-spacing:1px}
+b,button{color:#203e40;background:#ffcf64;border:0;border-radius:20px;padding:7px 12px;font:bold 15px system-ui}
+canvas{width:100%;display:block;border-radius:24px;border:4px solid #ffe9b6;background:#aad5bc}
+footer{font-size:14px}button{background:#ffedc4;cursor:pointer}#time{color:#ffd877}
+
+select{font:inherit;background:#295459;color:#fff2cc;border:1px solid #80ad9f;border-radius:12px;padding:5px}
+aside{display:flex;align-items:center;gap:10px;font-size:13px;margin:0 5px 8px}
+#tip{font-size:13px;text-align:left}button{flex:none}
+@media(max-height:620px){header,footer{padding:3px}h1,button,b,header{font-size:12px}aside,#tip{font-size:11px}main{width:min(96vw,calc((100dvh - 115px)*.64))}}
 </style>
 <main>
-<header><h1>猫猫大暴走</h1><span id="clock">00:00</span><strong id="bill">¥0</strong></header>
-<aside><select aria-label="选择猫猫"></select><span id="trait"></span><button id="pause" disabled>暂停</button></aside>
-<section>
-<canvas width="720" height="1120" aria-label="拖动小猫拆家具，躲开追兵"></canvas>
-<div id="panel" hidden></div>
-</section>
-<footer><span id="tip">正在唤醒小猫…</span><a href="kitchen.html">午夜厨房</a></footer>
+<header><h1>猫猫大劫案</h1><span id="time">45 秒</span><b id="score">收益 0</b></header>
+<aside><select aria-label="选择猫猫"></select><span id="trait"></span></aside>
+<canvas width="720" height="1120" aria-label="午夜厨房"></canvas>
+<footer><span id="tip">正在唤醒小猫…</span><button>重来</button></footer>
 </main>
-<script type="module" src="./rampage.js"></script>
+<script type="module" src="./play.js"></script>
 </html>
