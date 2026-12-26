@@ -1,70 +1,85 @@
-const rate=24000, beat=60/108
-// Eight bars in F, then a contrasting middle eight on the third pass.
-const walk=[[41,48],[50,45],[43,50],[48,43],[45,52],[50,45],[43,48],[41,48]]
-const bridge=[[46,53],[46,53],[45,52],[50,45],[43,50],[48,43],[45,50],[43,48]]
-// Swung eighth-note slots. Gaps leave room for the player's actions.
-const tune=[
-  [69,0,72,74,0,0,72,0], [0,0,0,69,65,0,0,0],
-  [67,0,70,72,0,0,69,0], [0,0,67,0,64,0,0,65],
-  [69,0,72,74,0,0,76,0], [0,77,76,0,74,0,69,0],
-  [70,0,69,67,0,0,64,0], [65,0,0,0,0,0,60,64]
+export const rate=24000
+export const beatSize=alert=>Math.round(rate*60/(alert?162:136))
+// C minor, with a cheeky major sixth. Pairs of short steps, then a double take.
+// Each row holds four beats, two swung eighths per beat. Negative notes bend down.
+const sneak=[
+  [72,75,0,79,78,79,0,0], [0,0,-63,0,0,67,69,71],
+  [72,0,0,75,77,78,79,0], [-81,0,0,0,0,0,67,71],
+  [72,75,0,79,84,0,83,82], [81,0,0,77,0,-65,0,0],
+  [74,77,0,80,79,0,74,71], [72,0,0,0,-60,0,0,71]
 ]
-const answers=[
-  [0,0,0,72,69,0,65,0], [0,64,67,0,70,0,69,0],
-  [74,0,0,72,69,0,65,0], [65,0,69,0,0,0,0,0]
+const retorts=[
+  [0,67,0,-63,0,0,70,71], [81,79,-75,0,0,0,0,71],
+  [0,0,69,72,0,0,-65,0], [72,0,0,-67,60,0,0,0]
 ]
-const middle=[
-  [74,0,0,72,70,0,0,0], [0,65,70,0,74,0,77,0],
-  [76,0,0,72,69,0,0,0], [0,69,72,0,74,0,0,0],
-  [70,0,0,69,67,0,0,0], [0,64,67,0,72,0,0,0],
-  [69,0,72,0,74,0,0,0], [70,0,67,0,64,0,0,0]
+const detour=[
+  [0,79,82,0,84,82,79,0], [-75,0,0,0,67,70,0,72],
+  [77,0,81,0,84,83,84,0], [-86,0,0,0,0,81,80,79],
+  [0,75,79,0,82,0,79,75], [74,0,77,80,0,-68,0,0],
+  [79,0,0,74,77,0,71,0], [72,0,0,0,0,67,70,71]
 ]
+const bass=[[48,43],[48,43],[41,48],[41,48],[48,43],[41,48],[43,50],[48,43]]
+const bridge=[[39,46],[39,46],[41,48],[41,48],[39,46],[38,45],[43,50],[48,43]]
 
-// Add short, tapered notes to one mono bar. Bass harmonics carry on small speakers.
-export function renderBar(out,bar,alert=false){
-  const i=bar%8, pass=Math.floor(bar/8), contrast=pass%4===2
-  function note(slot,key,voice,level){
-    const start=Math.round(rate*beat*(Math.floor(slot/2)+.6*(slot%2)))
-    const length=Math.min(out.length-start,Math.round(rate*[.41,.36,.34][voice]))
-    const step=2*Math.PI*440*2**((key-69)/12)/rate
+export function renderBeat(out,index,alert=false){
+  const bar=Math.floor(index/4), b=index%4, i=bar%8, pass=Math.floor(bar/8)
+  const contrast=pass%4===2
+  const phrase=contrast?detour[i]:i%2 && (pass+i)%3===0?retorts[(i-1)/2]:sneak[i]
+  const [root,fifth]=(contrast?bridge:bass)[i]
+  const swing=alert ? .52 : .58
+  // Taper every voice within the beat, including the quick pickup before a jump.
+  function note(at,key,voice,level,duration){
+    const start=Math.round(at*out.length)
+    const n=Math.min(out.length-start,Math.round(duration*rate))
+    const step=2*Math.PI*440*2**((Math.abs(key)-69)/12)/rate
     const sin=Math.sin
-    for(let j=0;j<length;j++){
-      const t=j/rate, x=j*step, u=j/length
-      const env=Math.min(1,t/(voice===2 ? .025 : .003))*(1-u)**(voice===2 ? 1.15 : 2)
+    for(let j=0;j<n;j++){
+      const t=j/rate, x=j*step, u=j/n
+      const env=Math.min(1,t/(voice===2 ? .014 : .002))*(1-u)
       let sample
-      if(voice===0)sample=sin(x)+.62*sin(2*x)+.34*sin(3*x)+.22*sin(4*x)*(1-u)
-      if(voice===1)sample=sin(x)+.52*sin(4.02*x)*Math.exp(-30*t)+.16*sin(2*x)
-      if(voice===2)sample=sin(x+.12*sin(32*t))+.38*sin(3*x)+.14*sin(5*x)
+      if(voice===0)sample=(sin(x)+.66*sin(2*x)+.34*sin(3*x)+.2*sin(4*x))*(1-u)
+      if(voice===1)sample=(sin(x)+.55*sin(4.03*x)*Math.exp(-32*t)+.24*sin(2*x))*(1-u)
+      if(voice===2){
+        const y=x*(1+.1*(1-u)**4-.11*u*u)
+        sample=sin(y)+.44*sin(3*y)+.23*sin(5*y)
+      }
       out[start+j]+=level*env*sample
     }
   }
-  const [root,fifth]=(contrast?bridge:walk)[i]
-  note(0,root,0,.19)
-  note(4,fifth,0,.15)
-  if(alert||i===3||i===6)note(7,fifth+1,0,.085)
-  const reply=i%2===1
-  const phrase=contrast?middle[i]:reply&&(pass+i)%3===0?answers[(i-1)/2]:tune[i]
-  const reed=reply!==contrast
-  phrase.forEach((key,slot)=>{
-    if(key)note(slot,key,reed?2:1,(reed ? .19 : .24)*(slot%2 ? .77 : 1))
-  })
-  // Soft brush on the backbeat, with space at the end of each phrase.
-  for(const pulse of (i===7?[1]:[1,3])){
-    const offset=Math.round(rate*beat*pulse)
-    let seed=bar+13
-    for(let j=0;j<2400;j++){
-      seed=(seed*16807)%2147483647
-      out[offset+j]+=.042*(seed/2147483647-.5)*(1-j/2400)**2
+  // Leave a whole beat of silence after the high squeak, unless in pursuit.
+  if(!alert&&((i===3&&b===2)||(i===7&&b===1)))return
+  if(b%2===0)note(0,b?fifth:root,0,.195,.29)
+  else if(alert||i===6)note(0,b===1?root+3:fifth+1,0,.15,.22)
+  else if(i%2===0)note(swing,root+12,0,.09,.12)
+
+  for(let k=0;k<2;k++){
+    const key=phrase[2*b+k]
+    if(key<0)note(k*swing,key,2,.195,.30)
+    if(key>0){
+      const grace=!k&&(key>=81||i===6)&&b!==0
+      if(grace)note(0,key-1,1,.12,.055)
+      note(grace ? .13 : k*swing,key,1,k ? .205 : .235,.21)
     }
+  }
+  if(alert)note(.79,(b%2?fifth:root)+12,1,.12,.077)
+  // Rim ticks and brushes mark the offbeat.
+  if(b%2||alert){
+    let seed=index+13
+    for(let j=0;j<1500;j++){
+      seed=seed*16807%2147483647
+      out[j]+=(seed/2147483647-.5)*.083*Math.min(1,j/36)*(1-j/1500)**2
+    }
+    if(b===1)note(0,86,1,.058,.055)
   }
 }
 
-// Queue two bars on the audio clock so animation timing cannot shift the beat.
+// Keep one beat ahead so a pursuit can change the tempo mid-phrase.
 export function score(audio,isAlert){
-  let next=audio.currentTime+.02, bar=0
+  let next=audio.currentTime+.02, index=0
   function queue(){
-    const buffer=audio.createBuffer(1,Math.round(rate*beat*4),rate)
-    renderBar(buffer.getChannelData(0),bar++,isAlert())
+    const alert=isAlert()
+    const buffer=audio.createBuffer(1,beatSize(alert),rate)
+    renderBeat(buffer.getChannelData(0),index++,alert)
     const source=audio.createBufferSource()
     source.buffer=buffer
     source.connect(audio.destination)
