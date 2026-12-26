@@ -34,3 +34,10 @@ aside{justify-content:flex-start;gap:10px;font-size:13px;margin:0 0 7px}
   canvas{grid-column:1;grid-row:1/5;width:min(100%,61dvh);justify-self:end}
   footer,aside,header{flex-wrap:wrap}
 }
+.mixRow,#sliders label{display:flex;align-items:center;gap:10px}
+.mixRow button{flex:1}
+#panel button[aria-pressed=true]{background:#215654;color:#fff4da}
+#sliders{margin-top:10px}
+#sliders label{display:grid;grid-template-columns:5.3em 1fr 2em;min-height:36px}
+#sliders input{width:100%;margin:0;accent-color:#257064}
+#sliders output{text-align:right;font-variant-numeric:tabular-nums}

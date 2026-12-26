@@ -1,4 +1,5 @@
-import {score} from './music.js?v=classic3'
+import {score} from './music.js?v=tiptoe1'
+import {mixer} from './mixer.js?v=tiptoe1'
 import {decodeFrame} from './frame.js?v=classic3'
 import {campaign,breeds} from './run.js?v=classic3'
 import {drawVision} from './guards.js?v=classic3'
@@ -235,7 +236,7 @@ export async function start(){
   const {Game}=await runtime.getAssemblyExports('Game.dll')
   const input={x:-1,y:0}
   let audio,tap,previousCount=0
-  let muted=false,alert=false
+  let muted=false,alert=false,hiding=false
   const sound=document.getElementById('sound')
   function status(){
     sound.textContent=muted?'声音关':audio?.state==='running'?'声音开':'开启声音'
@@ -251,7 +252,7 @@ export async function start(){
         const Context=window.AudioContext||window.webkitAudioContext
         audio=new Context()
         audio.onstatechange=status
-        score(audio,()=>alert)
+        score(audio,()=>studio.scene===null?alert:studio.scene===1,studio.mix,()=>studio.scene===null?hiding:studio.scene===2)
         const context=audio
         fetch('./tap.wav').then(r=>r.arrayBuffer()).then(b=>context.decodeAudioData(b))
           .then(buffer=>tap=buffer).catch(console.warn)
@@ -302,6 +303,7 @@ export async function start(){
     }
   }
   window.onblur=release
+  const studio=mixer(release,()=>{muted=false;syncSound()})
   const run=campaign(Game,picker,release)
   document.addEventListener('visibilitychange',()=>{if(audio)syncSound()})
   let previousNoise=0
@@ -328,6 +330,7 @@ export async function start(){
     const {props,owners,value,weight,state,noise,nx,ny}=d
     alert=owners.some(o=>o.mode===2)
     const hidden=props.some(b=>b.hidden)
+    hiding=hidden
     kitchen(run.level,value>0)
     drawVision(ctx,owners)
     for(const b of props)prop(b,d,now/1000)

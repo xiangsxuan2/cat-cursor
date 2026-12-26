@@ -12,14 +12,14 @@
 <footer>
 <button id="help">玩法</button>
 <button id="sound">开启声音</button>
-<button id="reset">重玩本关</button>
+<button id="mix">调音</button><button id="reset">重玩本关</button>
 </footer>
 </main>
 <dialog id="panel" aria-label="游戏菜单"></dialog>
 <script type="module">
 const tip = document.querySelector('#tip')
 try {
-  const {start} = await import('./play.js?v=classic3')
+  const {start} = await import('./play.js?v=tiptoe1')
   await start()
 } catch (error) {
   console.error(error)
