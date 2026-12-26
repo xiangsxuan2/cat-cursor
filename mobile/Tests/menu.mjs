@@ -1,29 +1,35 @@
 import assert from 'node:assert/strict'
-import {bits,preset} from '../Game/wwwroot/settings.js'
-import {drawCards,evolutions} from '../Game/wwwroot/perks.js'
+import {gameOptions,preset,settings} from '../Game/wwwroot/settings.js'
+import {drawCards,cards,nextDeck} from '../Game/wwwroot/perks.js'
 import {saveLevel,getHome} from '../Game/wwwroot/home.js'
 
 const all=preset('all'), off=preset('none')
-assert.equal(bits(all),0x7fffffff)
-assert.equal(bits(off),0)
-assert.equal(bits(preset('classic')),0x3fff8000)
-assert.equal(evolutions.length,8)
-for(const pair of evolutions)assert.equal(pair.length,2)
+assert.equal(gameOptions(off),'')
+assert.ok(gameOptions(all).includes('camera'))
+assert.deepEqual(new Set(gameOptions(preset('classic')).split(',')),
+  new Set('owner talent load clock boxes cups mint water cucumber laser yarn robot sun noise'.split(' ')))
+assert.equal(new Set(cards.map(c=>c.id)).size,cards.length)
+assert.ok(!cards.some(c=>/体力|进化/.test(c.desc+c.name)))
+assert.deepEqual(nextDeck(new Set(['Bag','Net','Feast','Wind'])),new Set(['Bag']))
 for(const flags of [off,all,{...all,curse:false,active:false}]){
-  let deck=0
+  let deck=new Set()
   for(let i=0;i<36;i++){
     const choices=drawCards(deck,flags,true,()=>.5)
     assert.equal(new Set(choices.map(c=>c.id)).size,3)
     for(const c of choices){
-      assert.ok(!(deck & (1<<c.id)))
+      assert.ok(!deck.has(c.id))
       if(!flags.curse)assert.notEqual(c.rare,'契约')
-      if(!flags.active)assert.ok(c.id<20||c.id>23)
+      if(!flags.active)assert.ok(!['Cloak','Freeze','Haste','Surge'].includes(c.id))
     }
-    if(choices[0].id<28)deck|=1<<choices[0].id
+    deck.add(choices[0].id)
+    deck=nextDeck(deck)
   }
 }
 const data=new Map()
 globalThis.localStorage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)}
+data.set('midnight.switches.v1',JSON.stringify({stamina:true,evolution:true,load:false}))
+assert.deepEqual(settings(),{...all,load:false})
+data.clear()
 const round={level:5,breed:3,value:950,foods:[100,250,600],elapsed:8}
 saveLevel(off,round)
 assert.equal(data.size,0)

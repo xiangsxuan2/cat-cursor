@@ -2,6 +2,11 @@ using static System.MathF;
 
 public partial class Game
 {
+    enum Watch { Patrol, Inspect, Chase, Charmed }
+    static Watch watch;
+    static float ownerX, ownerY, angle, goalX, goalY, timer, noise, nx, ny;
+    static bool forgiven;
+
     [Flags]
     enum Rule { LongSight = 1, QuickFeet = 2, ThinWalls = 4, Restless = 8, Storm = 16 }
     enum Challenge { None, Hound, Torch, Scanner, Sleepless, Sprint, Duo }
@@ -28,53 +33,58 @@ public partial class Game
 
     static readonly Sentry second = new(), dog = new();
     static bool Pursued => watch == Watch.Chase || second.ChaseTime > 0 || dog.ChaseTime > 0;
-    static bool Camera => On(8) && level >= 6;
+    static bool Camera => On(Feature.Camera) && level >= 6;
     static bool HasRule(Rule r) => (rules & r) != 0;
     static bool Storm => HasRule(Rule.Storm) && elapsed % 6 < 2;
-    static int Smart => On(6) && On(15) ? level : 0;
+    static int Smart => On(Feature.Smart) && On(Feature.Owner) ? level : 0;
     static float Range => (challenge == Challenge.Torch ? 211 : 128)
-        * (HasRule(Rule.LongSight) ? 1.25f : 1) * (1 + alert * .002f) * Detection;
+        * (HasRule(Rule.LongSight) ? 1.25f : 1) * (1 + alert * .002f) * perks.Detection;
     static float HalfAngle => challenge == Challenge.Torch ? .38f : .57f;
-    static float Scent => (challenge == Challenge.Hound ? 91 : 61) * Detection;
+    static float Scent => (challenge == Challenge.Hound ? 91 : 61) * perks.Detection;
     const float CameraX = 181, CameraY = 72;
-    static float ScanRange => (challenge == Challenge.Scanner ? 259 : 202) * Detection;
+    static float ScanRange => (challenge == Challenge.Scanner ? 259 : 202) * perks.Detection;
     static float ScanWidth => challenge == Challenge.Scanner ? .37f : .26f;
     // Reserve room for alert, rules and challenges even in very late kitchens.
     // The four bonuses together approach, but cannot exceed, 50%.
     static float SpeedFactor => 1 + .26f * Max(0, Smart - 1) / (Smart + 9f) + alert * .001f
         + (HasRule(Rule.QuickFeet) ? .06f : 0) + (challenge == Challenge.Sprint ? .08f : 0);
-    static bool Concealed => hidden || Safe || (Talent(Breed.Black) && y-22 < 130 && !sun &&
-        !(On(25) && Near(LaserX,LaserY,38)));
+    static bool Concealed => hidden || perks.Safe || (Talent(Breed.Black) && y-22 < 130 && !sun &&
+        !(On(Feature.Laser) && Near(LaserX,LaserY,38)));
 
     static void SetupGuards()
     {
+        ownerX = 79; ownerY = 239;
+        angle = timer = nx = ny = noise = 0;
+        goalX = 288; goalY = 239;
+        watch = Watch.Patrol;
+        forgiven = false;
         alert = quietTime = nextStepNoise = nextScan = 0;
         scanning = false;
         scanAngle = PI/2;
         nextTurn = 3;
-        second.Reset(On(15) && On(9) && level >= 5, 290, 335);
-        dog.Reset(On(7) && level >= 4, 273, 165);
+        second.Reset(On(Feature.Owner) && On(Feature.Dual) && level >= 5, 290, 335);
+        dog.Reset(On(Feature.Dog) && level >= 4, 273, 165);
         challenge = Challenge.None;
-        if (On(10) && level % 5 == 0)
+        if (On(Feature.Special) && level % 5 == 0)
         {
             // Never reactivate an enemy the player disabled.
             challenge = (level / 5 % 6) switch
             {
                 1 when dog.Active => Challenge.Hound,
-                2 when On(15) => Challenge.Torch,
+                2 when On(Feature.Owner) => Challenge.Torch,
                 3 when Camera => Challenge.Scanner,
-                4 when On(15) && On(29) => Challenge.Sleepless,
+                4 when On(Feature.Owner) && On(Feature.Noise) => Challenge.Sleepless,
                 0 when second.Active => Challenge.Duo,
-                _ when On(15) => Challenge.Sprint,
+                _ when On(Feature.Owner) => Challenge.Sprint,
                 _ when dog.Active => Challenge.Hound,
                 _ when Camera => Challenge.Scanner,
                 _ => Challenge.None
             };
         }
         rules = 0;
-        if (!On(11) || level < 3 || !On(15)) return;
+        if (!On(Feature.Rules) || level < 3 || !On(Feature.Owner)) return;
         List<Rule> choices = [Rule.LongSight, Rule.QuickFeet, Rule.Restless];
-        if (On(29))
+        if (On(Feature.Noise))
         {
             choices.Add(Rule.Storm);
             if (challenge != Challenge.Sleepless) choices.Add(Rule.ThinWalls);
@@ -90,26 +100,26 @@ public partial class Game
 
     static void Alert(float amount)
     {
-        if (!On(3)) return;
+        if (!On(Feature.Alert)) return;
         alert = Math.Clamp(alert + amount, 0, 100);
         if (amount > 0) quietTime = 1.5f;
     }
 
     static void Investigate(float px, float py)
     {
-        if (!On(15) || watch is Watch.Chase or Watch.Charmed) return;
+        if (!On(Feature.Owner) || watch is Watch.Chase or Watch.Charmed) return;
         watch = Watch.Inspect;
         goalX = px; goalY = py; timer = 4;
     }
 
     static void Sound(float px, float py)
     {
-        if (!On(29) || Storm) return;
+        if (!On(Feature.Noise) || Storm) return;
         nx = px; ny = py; noise = 1;
-        Alert(15 * Silence);
-        if (Distract > 0) return;
-        if (Distance(ownerX-px, ownerY-py) < 550 * Silence) Investigate(px, py);
-        if (dog.Active && Distance(dog.X-px,dog.Y-py) < 350 * Silence)
+        Alert(15 * perks.Silence);
+        if (perks.Distract > 0) return;
+        if (Distance(ownerX-px, ownerY-py) < 550 * perks.Silence) Investigate(px, py);
+        if (dog.Active && Distance(dog.X-px,dog.Y-py) < 350 * perks.Silence)
         {
             dog.TargetX = px; dog.TargetY = py;
             dog.ListenTime = 2.5f; dog.ChaseTime = 0;
@@ -128,7 +138,7 @@ public partial class Game
         if (hidden || (quietTime <= 0 && !Pursued))
             alert = Max(0,alert - dt*(hidden ? 5 : 2));
         scanning = false;
-        if (Distract > 0) return;
+        if (perks.Distract > 0) return;
         if (watch == Watch.Charmed)
         {
             timer -= dt;
@@ -140,7 +150,6 @@ public partial class Game
         {
             scanAngle = PI/2 + .95f*Sin(elapsed*(challenge == Challenge.Scanner ? 1.65f : .91f));
             scanning = !Concealed && Sees(CameraX,CameraY,scanAngle,ScanRange,ScanWidth,false);
-            if (scanning && On(18)) energy = Max(0,energy-dt*.45f);
             if (scanning && elapsed >= nextScan)
             {
                 Alert(40);
@@ -148,7 +157,7 @@ public partial class Game
                 nextScan = elapsed + 3;
             }
         }
-        if (On(15)) Owner(dt);
+        if (On(Feature.Owner)) Owner(dt);
         if (state != 1 || watch == Watch.Charmed) return;
         if (second.Active) Follow(second,dt,false);
         if (dog.Active && state == 1 && watch != Watch.Charmed) Follow(dog,dt,true);
@@ -159,10 +168,10 @@ public partial class Game
         timer -= dt;
         float dist = Distance(x-ownerX,y-22-ownerY);
         bool loud = challenge == Challenge.Sleepless || HasRule(Rule.ThinWalls);
-        if (On(29) && !Storm && !Concealed && elapsed >= nextStepNoise &&
-            Distance(vx,vy) > (loud ? 110 : 230) && dist < (loud ? 170 : 90) * Silence)
+        if (On(Feature.Noise) && !Storm && !Concealed && elapsed >= nextStepNoise &&
+            Distance(vx,vy) > (loud ? 110 : 230) && dist < (loud ? 170 : 90) * perks.Silence)
         {
-            Alert(10 * Silence);
+            Alert(10 * perks.Silence);
             if (loud) Investigate(x,y-22);
             nextStepNoise = elapsed + 1.8f;
         }
@@ -245,10 +254,23 @@ public partial class Game
         px += dx*k; py += dy*k;
     }
 
+    static void Caught()
+    {
+        if (state!=1 || perks.Safe || watch==Watch.Charmed) return;
+        if (!forgiven && Talent(Breed.Ragdoll))
+        {
+            forgiven=true;
+            watch=Watch.Charmed;
+            timer=3;
+            cat.play(Act.purr,true);
+        }
+        else if (!perks.Rescue()) state=3;
+    }
+
     static void AddGuards(List<double> data)
     {
         data.AddRange([(int)rules,(int)challenge,second.X,second.Y,second.Facing,second.ChaseTime,
             dog.X,dog.Y,Scent,dog.ChaseTime,Camera ? CameraX : -1,CameraY,scanAngle,ScanRange,
-            ScanWidth,scanning ? 1 : 0,Distract]);
+            ScanWidth,scanning ? 1 : 0,perks.Distract]);
     }
 }

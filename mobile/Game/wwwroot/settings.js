@@ -1,5 +1,3 @@
-// First 31 keys correspond to Run.cs / On(bit). Preserve order across releases.
-const keys = 'endless goal cards alert layout again smart dog camera dual special rules active evolution curse owner talent load stamina clock boxes cups mint water cucumber laser yarn robot sun noise faster best growth decor daily achievements album board sound'.split(' ')
 const groups = [
   ['闯关', {
     endless:'无限闯关|关闭后，撤离即结束，可单独试玩指定关卡。',
@@ -15,10 +13,9 @@ const groups = [
     camera:'摄像头 · 第 6 关起'
   }],
   ['猫咪能力',{
-    talent:'品种天赋',load:'负重与减速',stamina:'体力消耗',
+    talent:'品种天赋',load:'负重与减速',
     active:'主动技能',cards:'过关三选一|连续闯关时生效。',
     curse:'代价卡|加入带有副作用的升级卡，需开启三选一。',
-    evolution:'专属进化|连续闯关通过第 5 关后选择方向。'
   }],
   ['厨房互动',{
     boxes:'纸箱藏身',cups:'易碎杯子',mint:'猫薄荷加速',water:'积水减速',
@@ -30,14 +27,23 @@ const groups = [
   }]
 ]
 const storageKey='midnight.switches.v1'
+const keys=groups.flatMap(([,items])=>Object.keys(items))
+const classic=new Set('owner talent load clock boxes cups mint water cucumber laser yarn robot sun noise sound'.split(' '))
+const local=new Set('endless best growth decor daily achievements album board sound'.split(' '))
+
 export function settings(){
-  try{return {...preset('all'),...JSON.parse(localStorage.getItem(storageKey))}}catch{return preset('all')}
+  const flags=preset('all')
+  try{
+    const saved=JSON.parse(localStorage.getItem(storageKey))
+    for(const key of keys)if(typeof saved?.[key]==='boolean')flags[key]=saved[key]
+  }catch{}
+  return flags
 }
 export function preset(mode){
-  return Object.fromEntries(keys.map((key,i)=>[key,mode==='all'||mode==='classic'&&(i>=15&&i<=29||key==='sound')]))
+  return Object.fromEntries(keys.map(key=>[key,mode==='all'||mode==='classic'&&classic.has(key)]))
 }
-export function bits(flags){
-  return keys.slice(0,31).reduce((n,key,i)=>flags[key]?n|(1<<i):n,0)
+export function gameOptions(flags){
+  return keys.filter(key=>flags[key]&&!local.has(key)).join(',')
 }
 export function choose(flags,panel,close,apply){
   panel.innerHTML=`<h2>玩法设置</h2><p>应用后重新开局。起始关卡大于 1 时仅供试玩，不计成绩或奖励。</p>

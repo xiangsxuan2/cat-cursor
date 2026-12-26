@@ -1,7 +1,6 @@
-import {campaign,flags,level,home,evolution} from './run.js'
+import {decodeFrame} from './frame.js'
+import {campaign,flags,level,home} from './run.js'
 import {drawGuards,guardInfo} from './guards.js'
-// Frame slots 63–72: quota, timer, alert, unloaded mask, small box, five rewards.
-// Slots 73–89: guards. 90–94: skills. Skeleton starts at 95.
 const canvas = document.querySelector('canvas'), ctx = canvas.getContext('2d')
 const tip = document.querySelector('#tip')
 ctx.scale(2,2)
@@ -131,13 +130,13 @@ function crate(x,y,occupied,scale=1){
   ctx.restore()
 }
 function scene(d){
-  const [,,x,y,a,watch,r,half,hidden,broken,nx,ny,noise,,jump,lx,ly]=d.slice(30,48)
+  const {ownerX:x,ownerY:y,angle:a,watch,range:r,half,hidden,broken,nx,ny,noise,lx,ly}=d
   if(flags.talent&&picker.value==='1')box(0,51,360,79,0,'#15355055')
   if(flags.sun){oval(49,105,34,34,'#fff38588')
   label('☀',49,114,26,'#ffbc3b')}
   if(flags.water){oval(232,397,30,22,'#6ebcca')
   oval(222,390,10,3,'#d9f8f8')}
-  if(flags.owner&&watch!==3&&d[89]<=0){
+  if(flags.owner&&watch!==3&&d.freeze<=0){
     ctx.fillStyle=watch===2?'#f1494977':'#ffad3866'
     ctx.beginPath()
     ctx.moveTo(x,y)
@@ -146,7 +145,7 @@ function scene(d){
     ctx.fill()
   }
   for(let i=0;flags.cups&&i<2;i++){
-    const cx=d[59+i*2],cy=d[60+i*2]
+    const cx=d.cups[i*2],cy=d.cups[i*2+1]
     if(broken&(1<<i)){
       label('✧ ˚ ◇',cx,cy,14,'#fff')
     }else{
@@ -171,9 +170,9 @@ function scene(d){
   if(flags.laser){oval(lx,ly,10,10,'#ff364655')
   oval(lx,ly,4,4,'#ff2a44')
   oval(lx,ly,2,2,'white')}
-  const small=hidden && d[0]>180
+  const small=hidden && d.x>180
   if(flags.boxes)crate(51,272,hidden&&!small)
-  if(flags.boxes&&d[67])crate(319,151,small,.76)
+  if(flags.boxes&&d.smallBox)crate(319,151,small,.76)
   if(!flags.owner)return
   oval(x,y+6,21,16,'#58344155')
   oval(x,y,20,18,ink)
@@ -185,15 +184,14 @@ function scene(d){
 }
 
 function reaction(d){
-  const [x,y,elapsed,state,mask,,hx,hy]=d
-  const [id,t,px,py,heading,,,,contact,sleeping]=d.slice(21,30)
+  const {x,y,elapsed,state,hx,hy,mask,id,t,px,py,heading,contact,sleeping}=d
   const headX=x+.79*(hx-120), top=y-.79*(hy-58)-25
   if(id>=0){
     const ax=x+.79*(px-120), ay=y-.79*(py-58)
-    const sx=d[11+2*id], sy=d[12+2*id]
+    const sx=d.fish[2*id], sy=d.fish[1+2*id]
     if(!(mask & (1<<id))){
       const u=t/contact
-      food(sx+(ax-sx)*u,sy+(ay-sy)*u-10*Math.sin(Math.PI*u),0,d[54+id])
+      food(sx+(ax-sx)*u,sy+(ay-sy)*u-10*Math.sin(Math.PI*u),0,d.prices[id])
       return
     }
     const k=Math.min(1,(t-contact)/.3)
@@ -214,7 +212,7 @@ function reaction(d){
     }
     const badgeY=Math.max(5,Math.min(sy-46,top-26)-k*22)
     box(sx-23,badgeY,46,22,11,ink)
-    label('+'+d[68+id],sx,badgeY+16,15,'#ffdb68')
+    label('+'+d.rewards[id],sx,badgeY+16,15,'#ffdb68')
     ctx.restore()
   }
   if(sleeping){
@@ -222,7 +220,7 @@ function reaction(d){
     label('Z',headX+14+u*8,top-15*u,12+6*u,ink)
   }else if(state===2){
     label('♥',headX+18,top-6*Math.sin(t*5),22,'#e44c57')
-  }else if(state===3 && (!d[64]||elapsed<d[64])){
+  }else if(state===3 && (!d.deadline||elapsed<d.deadline)){
     for(let i=0;i<3;i++){
       const a=t*5+i*2*Math.PI/3
       label('★',headX+21*Math.cos(a),top+6*Math.sin(a),16,'#ffdf54')
@@ -230,14 +228,12 @@ function reaction(d){
   }
 }
 function kitten(d){
-  const [x,y,,,,,hx,hy,fx,fz,open]=d
+  const {x,y,hx,hy,fx,fz,open,bones}=d
   oval(x,y,27,8,'#26564f55')
   ctx.save()
-  ctx.translate(x,y-Math.max(0,d[44])*110)
+  ctx.translate(x,y-Math.max(0,d.jump)*110)
   ctx.scale(.79,-.79)
   ctx.translate(-120,-58)
-  const bones=[]
-  for(let i=95;i<d.length;i+=9)bones.push(d.slice(i,i+9))
   bones.sort((a,b)=>a[3]+a[7]-b[3]-b[7])
   const breed=picker.selectedIndex, coat=breeds[breed][2]
   for(const outline of [true,false]){
@@ -248,7 +244,7 @@ function kitten(d){
       const pad=outline?2:0
       const n=Math.max(1,Math.ceil(Math.hypot(a-c,b-e)/3))
       for(let i=0;i<=n;i++){
-        const u=i/n, size=(r+(s-r)*u)*(part===0?1+d[31]*.85:1)+pad
+        const u=i/n, size=(r+(s-r)*u)*(part===0?1+d.load*.85:1)+pad
         oval(a+(c-a)*u,b+(e-b)*u,size,size,color)
       }
     }
@@ -263,8 +259,8 @@ function kitten(d){
     for(const i of [-1,1]){
       const offset=fx*13+i*10
       if(Math.abs(offset)>20)continue
-      if(d[26]!==0){
-        labelEye(d[26],hx+offset,hy)
+      if(d.eyes!==0){
+        labelEye(d.eyes,hx+offset,hy)
         continue
       }
       oval(hx+offset,hy,5,6*open+.5,'#ffc957')
@@ -272,7 +268,7 @@ function kitten(d){
       oval(hx+offset-1,hy+2,1,open,'white')
     }
     oval(hx+fx*15,hy-6,2.8,1.9,'#ffa28e')
-    if(d[27]>.1)oval(hx+fx*15,hy-11,3,4*d[27],'#ffa28e')
+    if(d.mouth>.1)oval(hx+fx*15,hy-11,3,4*d.mouth,'#ffa28e')
   }
   ctx.restore()
 }
@@ -346,24 +342,22 @@ async function start(){
   let last=performance.now()
   function frame(now){
     if(run.paused){last=now;requestAnimationFrame(frame);return}
-    const d=Game.Step((now-last)/1000,input.x,input.y)
+    const d=decodeFrame(Game.Step((now-last)/1000,input.x,input.y))
     last=now
-    const [,,elapsed,state,mask,rx]=d
-    const [value,,,,,watch,,,hidden,broken,,,,boost,jump,,,laser,wet,sun,energy,riding,capacity,weight]=d.slice(30,54)
-    const [target,deadline,alert,trip]=d.slice(63,67)
-    const g=d.slice(73,90)
+    const {elapsed,state,mask,rx,value,watch,hidden,broken,boost,jump,laser,wet,sun,riding,
+      capacity,weight,target,deadline,alert,trip,guards:g}=d
     const ready=mask!==trip&&value>=target
     kitchen(now/1000,ready)
     scene(d)
     drawGuards(ctx,d,g)
     if(flags.robot)robot(rx,320)
     for(let i=0;i<5;i++){
-      if(mask&(1<<i)||i===d[21])continue
-      const x=d[11+2*i],y=d[12+2*i]
-      food(x,y,now/1000,d[54+i])
-      const tooHeavy=weight+(d[54+i]===600?4:d[54+i]===250?2:1)>capacity
+      if(mask&(1<<i)||i===d.id)continue
+      const x=d.fish[2*i],y=d.fish[1+2*i]
+      food(x,y,now/1000,d.prices[i])
+      const tooHeavy=!(d.available & (1<<i))
       box(x-16,y+17,32,16,8,tooHeavy?'#ad3c42':ink)
-      label(tooHeavy?'超重':d[68+i],x,y+29,11,cream)
+      label(tooHeavy?'超重':d.rewards[i],x,y+29,11,cream)
     }
     if(input.x>=0 && state===1){
       oval(input.x,input.y-22,6,6,'#ffffffb0')
@@ -371,10 +365,9 @@ async function start(){
     }
     if(!hidden){
       ctx.save()
-      if(d[92]>0)ctx.globalAlpha=.55
+      if(d.cloak>0)ctx.globalAlpha=.55
       kitten(d)
       ctx.restore()
-      if(evolution)label('✦',d[0]+17,d[1]-50,16,'#ffea66')
       reaction(d)
     }
     if(flags.sound && (mask & ~previousMask) && tap){
@@ -387,13 +380,9 @@ async function start(){
     if((broken & ~previousBroken)&16)chime(420)
     previousBroken=broken
     previousMask=mask
-    if(flags.load||flags.stamina)box(7,522,92,31,10,ink)
-    if(flags.load)label('负重 '+weight+' / '+capacity,53,flags.stamina?537:542,12,cream)
-    if(flags.stamina){
-      const line=flags.load?549:541
-      label('体力',27,line,9,cream)
-      box(40,line-6,48,4,2,'#526f70')
-      box(40,line-6,48*energy,4,2,'#8af2bd')
+    if(flags.load){
+      box(7,522,92,31,10,ink)
+      label('负重 '+weight+' / '+capacity,53,542,12,cream)
     }
     if(flags.alert){
       box(260,8,94,24,10,ink)
@@ -403,13 +392,13 @@ async function start(){
     }
     document.querySelector('#time').textContent=deadline?Math.max(0,Math.ceil(deadline-elapsed))+' 秒':'不限时'
     document.querySelector('#score').textContent=target?value+' / '+target:'收益 '+value
-    const full=mask!==0&&d.slice(54,59).every((price,i)=>(mask&(1<<i))||weight+(price===600?4:price===250?2:1)>capacity)
+    const full=mask!==0&&d.available===0
     tip.textContent=!state?(guardInfo(g)||'按住拖动 · 猫跟在指尖左上方'):
-      d[92]>0?'隐身 '+Math.ceil(d[92])+' 秒':d[93]>0?'敌人暂停 '+Math.ceil(d[93])+' 秒':
+      d.cloak>0?'隐身 '+Math.ceil(d.cloak)+' 秒':d.freeze>0?'敌人暂停 '+Math.ceil(d.freeze)+' 秒':
       hidden?'藏好了，等敌人走远再出发':watch===3?'撒娇成功！快溜':
       watch===2||g[5]>0||g[9]>0?'被追上了！快跑':g[15]?'摄像头发现你了！':jump>0?'吓一跳！':laser>0?'抓红点！':
-      riding?'松手搭便车，按住下车':wet?'踩水啦，慢一点':sun&&flags.stamina?'晒太阳恢复体力':
-      boost>0?'猫薄荷加速 '+Math.ceil(boost)+' 秒':d[42]>0?'有响声！小心敌人靠近':
+      riding?'松手搭便车，按住下车':wet?'踩水啦，慢一点':sun?'停下来晒太阳打个盹':
+      boost>0?'猫薄荷加速 '+Math.ceil(boost)+' 秒':d.noise>0?'有响声！小心敌人靠近':
       ready?'目标达成，回窝撤离':trip===mask&&trip?'已卸货，再拿一件回窝':
       full?(flags.again?'装不下了，回窝卸货':'无法达标，回窝放回食物再选'):
       mask?(flags.again?'还差 '+(target-value)+' · 可回窝卸货':'还差 '+(target-value)+' · 留意负重'):'按住拖动，带食物回窝'

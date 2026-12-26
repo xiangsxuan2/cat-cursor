@@ -17,7 +17,7 @@ export function drawGuards(ctx, d, g) {
   const [flags,, x, y, angle, chase, dogX, dogY, scent, pursuit,
     camX, camY, aim, range, width, lock, freeze] = g
   const ink = '#243b41', ice = '#aadfff', alert = '#ef3b46'
-  const paused = freeze > 0 || d[35] === 3
+  const paused = freeze > 0 || d.watch === 3
   ctx.save()
   function oval(x, y, w, h, color) {
     ctx.fillStyle = color
@@ -45,7 +45,7 @@ export function drawGuards(ctx, d, g) {
   }
 
   if (camX >= 0) cone(camX, camY, range, aim, width, lock, '#8550cf')
-  if (x >= 0) cone(x, y, d[36], angle, d[37], chase > 0, '#dc711b')
+  if (x >= 0) cone(x, y, d.range, angle, d.half, chase > 0, '#dc711b')
   if (dogX >= 0 && !paused) {
     ctx.save()
     ctx.strokeStyle = pursuit > 0 ? alert : '#ac5537'
@@ -96,6 +96,6 @@ export function drawGuards(ctx, d, g) {
     if (pursuit > 0 && !paused) mark('汪！', 4, -22, '#b43028', 14)
     ctx.restore()
   }
-  if ((flags & 16) && d[2] % 6 < 2) mark('雷声掩护', 300, 515, ink, 12)
+  if ((flags & 16) && d.elapsed % 6 < 2) mark('雷声掩护', 300, 515, ink, 12)
   ctx.restore()
 }

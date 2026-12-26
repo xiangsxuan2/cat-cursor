@@ -3,28 +3,48 @@ using static System.MathF;
 
 public partial class Game
 {
-    // Bit positions are shared with settings.js. Each Begin starts one kitchen.
-    static int options, level, perks, evo, deadline, target, trip;
+    static int value, weight, collected;
+    static int level, deadline, target, trip;
     static readonly Random rng = new();
-    static bool On(int bit) => (options & (1 << bit)) != 0;
-    static bool Talent(Breed b) => On(16) && breed == b;
-    static int Capacity => On(17) ? Math.Max(4,
-        (Talent(Breed.Orange) ? 15 : Talent(Breed.Calico) ? 8 : 10) + CapacityBonus) : 99;
-    static float Load => On(17) ? weight/10f : 0;
+    enum Feature
+    {
+        Goal, Cards, Alert, Layout, Again, Smart, Dog,
+        Camera, Dual, Special, Rules, Active, Curse, Owner,
+        Talent, Load, Clock, Boxes, Cups, Mint, Water,
+        Cucumber, Laser, Yarn, Robot, Sun, Noise, Faster
+    }
+    static readonly HashSet<Feature> options = new();
+    static bool On(Feature feature) => options.Contains(feature);
+    static readonly int[] prices = [100,250,100,600,250];
+    static int Weight(int i) => Price(i) switch { 600 => 4, 250 => 2, _ => 1 };
+    static int Capacity => On(Feature.Load) ? Math.Max(4,
+        (Talent(Breed.Orange) ? 15 : Talent(Breed.Calico) ? 8 : 10) + perks.CapacityBonus) : 99;
+    static float Load => On(Feature.Load) ? weight/10f : 0;
     static int Price(int i) => Talent(Breed.Calico) && i == 2 ? 600 : prices[i];
-    static int Reward(int i) => (int)Round(Price(i)*PriceFactor*(trip == 0 ? 1 : 1.3f));
+    static int Reward(int i) => (int)Round(Price(i)*perks.PriceFactor*(trip == 0 ? 1 : 1.3f));
+    static bool CanTake(int i) => (collected & (1 << i)) == 0 && weight + Weight(i) <= Capacity;
+    static int Available
+    {
+        get
+        {
+            int mask = 0;
+            for (int i=0; i<fish.Length; i++)
+                if (CanTake(i)) mask |= 1 << i;
+            return mask;
+        }
+    }
     static bool Ready => collected != 0 && value >= target;
 
     [JSExport]
-    public static void Begin(int choice, int stage, int flags, int deck, int evolution, int bonus)
+    public static void Begin(int choice, int stage, string flags, string deck, int bonus)
     {
-        options = flags;
+        options.Clear();
+        foreach (var name in flags.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            options.Add(Enum.Parse<Feature>(name, ignoreCase: true));
         level = Math.Max(1,stage);
-        perks = On(2) ? deck : 0;
-        evo = On(13) ? evolution : 0;
-        trip = 0;
+        value = weight = collected = trip = 0;
         Reset(choice);
-        SetupPerks();
+        perks = new Perks(On(Feature.Cards) ? deck : "", On(Feature.Active), On(Feature.Curse));
         SetupGuards();
         SetBonus(bonus);
         Layout();
@@ -35,14 +55,14 @@ public partial class Game
     public static void SetBonus(int bonus)
     {
         if (state == 0)
-            deadline = 45 - (On(30) ? Math.Min(15,level-1) : 0) + ExtraTime + bonus;
+            deadline = 45 - (On(Feature.Faster) ? Math.Min(15,level-1) : 0) + perks.ExtraTime + bonus;
     }
 
     static void Layout()
     {
         // Seven separated sites away from the start and hiding places.
         (float x,float y)[] sites = [(78,415),(278,360),(64,196),(292,118),(185,259),(138,362),(238,210)];
-        if (On(4))
+        if (On(Feature.Layout))
         {
             rng.Shuffle(sites.AsSpan());
             for (int i=0; i<sites.Length; i++)
@@ -54,7 +74,7 @@ public partial class Game
 
     static int Goal()
     {
-        if (!On(1)) return 0;
+        if (!On(Feature.Goal)) return 0;
         // Enumerate all single-trip loads, including builds that reduce capacity.
         int best = 0;
         for (int mask=1;mask<32;mask++)
@@ -71,32 +91,48 @@ public partial class Game
     [JSExport]
     public static void ReturnForMore()
     {
-        if (!On(5) || state!=2 || collected==31) return;
+        if (!On(Feature.Again) || state!=2 || collected==31) return;
         state=1;
+        vx=vy=0;
+        Unload();
+    }
+
+    static void Unload()
+    {
         weight=0;
         trip=collected;
-        vx=vy=0;
         Alert(20);
     }
 
-    static void Caught()
+    static void Collect(int i)
     {
-        if (state!=1 || Safe || watch==Watch.Charmed) return;
-        if (!forgiven && Talent(Breed.Ragdoll))
+        collected |= 1<<i;
+        int price = Price(i);
+        value += Reward(i);
+        if (price == 600) Alert(20);
+        weight += Weight(i);
+        perks.OnFood();
+    }
+
+    static void CheckExit()
+    {
+        if (On(Feature.Clock) && elapsed>=deadline) state = 3;
+        else if (state==1 && collected!=trip && Near(180,496,44))
         {
-            forgiven=true;
-            watch=Watch.Charmed;
-            timer=3;
-            cat.play(Act.purr,true);
+            if (Ready) state = 2;
+            else if (On(Feature.Again)) Unload();
+            else if (Available == 0)
+            {
+                // A poor load can never trap a player in an untimed, single-trip game.
+                collected=weight=value=catches=0;
+                catching=-1;
+            }
         }
-        else if (!Rescue()) state=3;
     }
 
     static void AddRun(List<double> data)
     {
-        data.AddRange([target,On(19)?deadline:0,alert,trip,SmallBox?1:0]);
+        data.AddRange([target,On(Feature.Clock)?deadline:0,alert,trip,SmallBox?1:0,Available]);
         for(int i=0;i<5;i++) data.Add(Reward(i));
-        AddGuards(data);
-        AddPerks(data);
     }
 }
