@@ -54,6 +54,35 @@ public partial class Game
             value += price;
             weight += Weight(catching);
         }
+        return RenderFrame();
+    }
+
+    [JSExport]
+    public static double[] RampagePose(double seconds, double px, double py, double heading, double speed, int swipe)
+    {
+        float dt = (float)seconds;
+        x = (float)px;
+        y = (float)py + 22;
+        float turn = (float)heading - cat.heading;
+        cat.heading += Atan2(Sin(turn), Cos(turn)) * Min(1, 22 * dt);
+        cat.gait = 1 + (float)speed / 134;
+        if (swipe < 0) cat.play(Act.fall);
+        else if (swipe > 0)
+        {
+            resting = 0;
+            cat.play(swipe == 1 ? Act.leftPaw : swipe == 2 ? Act.rightPaw : Act.bothPaws, true);
+        }
+        else if (cat.act is not (Act.leftPaw or Act.rightPaw or Act.bothPaws) || cat.t > .25f)
+        {
+            if (speed < 16) Rest(dt);
+            else cat.play(speed > 125 ? Act.run : Act.walk);
+        }
+        cat.step(dt);
+        return RenderFrame();
+    }
+
+    static double[] RenderFrame()
+    {
         var frame = Rig.Build(cat.pose, skin, cat.heading + cat.spin, cat.eyes, -1, cat.time);
         var head = frame.u.headC;
         var forward = frame.u.headF;
