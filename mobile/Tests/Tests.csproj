@@ -8,6 +8,7 @@
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../Rules/Rules.fsproj" />
     <Compile Include="../Game/*.cs" />
     <Compile Include="../../windows/Maths.cs;../../windows/Rig.cs;../../windows/Pose.cs;../../windows/Style.cs" />
   </ItemGroup>

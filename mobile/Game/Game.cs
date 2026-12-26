@@ -1,4 +1,5 @@
 #nullable enable
+using Heist;
 using System.Runtime.InteropServices.JavaScript;
 using static System.MathF;
 
@@ -10,7 +11,7 @@ public partial class Game
     [JSExport]
     public static void Begin(int choice,int stage) => kitchen=new(choice,stage);
     [JSExport]
-    public static void Decide(bool again) => kitchen.Exit.Decide(again);
+    public static void Decide(bool again) => kitchen.Session.Decide(again);
     [JSExport]
     public static double[] Step(double seconds,double targetX,double targetY)
     {
@@ -29,45 +30,48 @@ sealed class Kitchen
     readonly List<Body> props;
     readonly Hearing hearing=new();
     readonly Movement cat=new();
-    readonly Carry bag=new();
-    public readonly Extraction Exit=new();
+    readonly Swipe swipe;
+    public readonly Run Session=new();
     readonly Animator pose=new() { heading=-2.03f };
     static readonly Style skin=new() {head=1.25f};
     Body? shelter;
     float resting;
+    bool AtNest => Run.Safe(Point2.Distance(cat.Position,FloorPlan.Nest));
     float Range => 139*trait.Sight;
 
     public Kitchen(int choice,int stage)
     {
+        swipe=new(Session);
         trait=Trait.Cats[choice];
         (props,owners)=Levels.Create(stage);
     }
 
     public void Tick(float dt,Point2? target)
     {
-        if (target.HasValue) Exit.Start();
-        if (Exit.State==Phase.Playing)
+        if (target.HasValue) Session.Start();
+        if (Session.Phase==Phase.Playing)
         {
             hearing.Begin(dt);
-            cat.Move(dt,target,296*trait.Speed*bag.Speed(trait.Burden),props,trait.Response);
+            cat.Move(dt,target,296*trait.Speed*Session.Bag.Speed(trait.Burden),props,trait.Response);
             hearing.Contacts(cat.Position,props,trait.Sound*trait.Lure);
             shelter=target.HasValue ? null : Vision.Shelter(cat.Position,props,trait.Hide);
-            bool safe=Extraction.Safe(cat.Position);
+            bool safe=AtNest;
             bool caught=false;
             foreach(var owner in owners)
                 caught |= owner.Tick(dt,cat.Position,safe || shelter!=null,Range,props,hearing);
-            Exit.Resolve(safe,caught,bag,props.Exists(b=>b.Active && b.Spec.Value>0));
-            if (Exit.State==Phase.Playing)
+            Session.Resolve(safe,caught,props.Exists(b=>b.Active && b.Spec.Value>0));
+            if (Session.Phase==Phase.Playing)
             {
                 bool collecting=shelter==null && (target==null || Point2.Distance(target.Value,cat.Position)<24);
-                bool swipe=bag.Tick(dt,cat.Position,props,trait.Reach,collecting);
-                Animate(dt,swipe);
+                bool started=swipe.Tick(dt,cat.Position,props,trait.Reach,collecting);
+                Animate(dt,started);
             }
+            else swipe.Clear();
         }
-        else if (Exit.State==Phase.Ready) Rest(dt);
+        else if (Session.Phase==Phase.Ready) Rest(dt);
 
-        if (Exit.State==Phase.Caught) pose.play(Act.fall);
-        if (Exit.State==Phase.Home)
+        if (Session.Phase==Phase.Caught) pose.play(Act.fall);
+        if (Session.Phase==Phase.Home)
         {
             pose.heading=-PI/2;
             pose.play(Act.purr);
@@ -75,9 +79,9 @@ sealed class Kitchen
         pose.step(dt);
     }
 
-    void Animate(float dt,bool swipe)
+    void Animate(float dt,bool started)
     {
-        if (!swipe && bag.Paw!=null) return;
+        if (!started && swipe.Paw!=null) return;
         var speed=cat.Velocity.Length();
         if (speed>20)
         {
@@ -85,7 +89,7 @@ sealed class Kitchen
             pose.heading+=Atan2(Sin(turn),Cos(turn))*(1-Exp(-20*dt));
         }
         pose.gait=1+speed/134;
-        if (swipe && bag.Paw is Body paw)
+        if (started && swipe.Paw is Body paw)
         {
             var delta=paw.Position-cat.Position;
             pose.heading=Atan2(-delta.Y,delta.X);
@@ -115,16 +119,16 @@ sealed class Kitchen
         var head=frame.u.headC;
         var forward=frame.u.headF;
         List<double> data=[
-            (int)Exit.State, Exit.Deposit, Exit.Lost, Exit.More?1:0, bag.Value, bag.Weight,
-            cat.Position.X,cat.Position.Y,Extraction.Safe(cat.Position)?1:0,
+            (int)Session.Phase, Session.Deposit, Session.Lost, Session.More?1:0, Session.Bag.Value, Session.Bag.Weight,
+            cat.Position.X,cat.Position.Y,AtNest?1:0,
             hearing.Origin.X,hearing.Origin.Y,hearing.Remaining,
             head.x,head.y,forward.x,forward.z,pose.pose.eyeOpen,(int)pose.eyes,pose.pose.mouth,
-            pose.act==Act.sleep ? 1:0,bag.Progress,frame.paw.x,frame.paw.y,Carry.Contact,
+            pose.act==Act.sleep ? 1:0,swipe.Progress,frame.paw.x,frame.paw.y,Pickup.Contact,
             props.Count
         ];
         foreach(var b in props)
             data.AddRange([(int)b.Spec.Art,b.Position.X,b.Position.Y,b.Radius,b.Spec.Value,b.Spec.Weight,
-                b.Taken?1:0,b.Broken?1:0,b==shelter?1:0,b==bag.Paw?1:0]);
+                b.Taken?1:0,b.Broken?1:0,b==shelter?1:0,b==swipe.Paw?1:0]);
         data.Add(owners.Count);
         foreach(var owner in owners)
         {

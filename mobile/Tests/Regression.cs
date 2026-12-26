@@ -1,3 +1,5 @@
+using Heist;
+
 [System.Runtime.Versioning.SupportedOSPlatform("browser")]
 static class Regression
 {
@@ -61,36 +63,76 @@ static class Regression
         Check(m.Position==stop && m.Velocity==Point2.Zero,"release stops pursuit");
     }
 
+    static void Pickup()
+    {
+        var run=new Run();
+        run.Start();
+        var swipe=new Swipe(run);
+        Point2 cat=new(100,200);
+        Body fish=new(new(Art.Fish,12,Value:100,Weight:1),new(139,200));
+        Body other=new(fish.Spec,fish.Position);
+        Body wall=new(new(Art.Box,5,Cover:true),new(120,200));
+        Check(!swipe.Tick(.01f,cat,[fish,wall],0,true),"cover blocks pickup");
+        Check(!swipe.Tick(.01f,new(89,200),[fish],0,true),"outside normal reach");
+        Check(swipe.Tick(.01f,new(89,200),[fish],11,true),"extended reach inclusive");
+        swipe.Tick(.12f,cat,[fish,wall],11,false);
+        Check(!fish.Taken && swipe.Paw==null,"cover interrupts contact");
+        Check(swipe.Tick(.01f,cat,[fish,other],0,true) && swipe.Paw==fish,"first at equal distance");
+        swipe.Tick(.11f,cat,[fish,other],0,false);
+        Check(!fish.Taken,"wait for contact");
+        swipe.Tick(.011f,new(87,200),[fish,other],0,false);
+        Check(run.Bag.Value==100 && fish.Taken && !other.Taken,"finish in-flight swipe at reach limit");
+        Check(run.Bag.Speed(.65f)==1-.055f*.65f,"burden multiplier");
+        Check(!swipe.Tick(.32f,cat,[fish,other],0,true),"swipe cooldown");
+        Check(swipe.Tick(.01f,cat,[fish,other],0,true) && swipe.Paw==other,"next swipe");
+        swipe.Tick(.12f,new(86,200),[other],0,false);
+        Check(!other.Taken && swipe.Paw==null,"out of contact reach");
+    }
+
     static void Home()
     {
-        var bag=new Carry();
-        var exit=new Extraction();
+        var run=new Run();
+        var swipe=new Swipe(run);
         Body gold=new(new(Art.Gold,16,Value:600,Weight:4),new(60,130));
-        exit.Start();
-        exit.Resolve(true,true,bag,true);
-        Check(exit.State==Phase.Playing,"safe and empty");
-        bag.Take(gold);
-        bag.Take(gold);
-        Check(bag.Weight==4 && bag.Value==600 && bag.Speed(1)<1,"unique pickup");
-        for(int i=0;i<20;i++) bag.Take(new(gold.Spec,gold.Position));
-        Check(bag.Value==12600 && bag.Speed(1)==.36f,"unlimited weight with floor");
-        exit.Resolve(true,true,bag,true);
-        Check(exit.Deposit==12600 && bag.Value==0 && bag.Weight==0,"unload");
-        exit.Decide(true);
-        exit.Resolve(true,false,bag,true);
-        Check(exit.State==Phase.Playing,"no empty second trip");
-        bag.Take(new(gold.Spec,gold.Position));
-        exit.Resolve(false,true,bag,false);
-        Check(exit.Deposit==0 && exit.Lost==13200 && exit.State==Phase.Caught,"lose both trips");
-        exit=new();
-        exit.Start();
-        bag.Take(new(gold.Spec,gold.Position));
-        exit.Resolve(true,false,bag,false);
-        exit.Decide(true);
-        Check(exit.State==Phase.Home && !exit.More,"empty kitchen");
-        exit.Decide(false);
-        exit.Resolve(false,true,bag,false);
-        Check(exit.State==Phase.Banked && exit.Deposit==600,"banked");
+        Check(Run.Safe(42) && !Run.Safe(42.01f),"nest radius");
+        run.Decide(false);
+        run.Resolve(false,true,true);
+        Check(run.Phase==Phase.Ready,"ignore premature decisions and capture");
+        Check(!run.TryTake(100,1),"no pickup before start");
+        run.Start();
+        Check(!run.TryTake(0,1) && run.Bag.Weight==0,"ignore non-food");
+        run.Resolve(true,true,true);
+        Check(run.Phase==Phase.Playing,"safe and empty");
+        swipe.Take(gold);
+        swipe.Take(gold);
+        Check(run.Bag.Weight==4 && run.Bag.Value==600 && run.Bag.Speed(1)<1,"unique pickup");
+        for(int i=0;i<20;i++) swipe.Take(new(gold.Spec,gold.Position));
+        Check(run.Bag.Value==12600 && run.Bag.Speed(1)==.36f,"unlimited weight with floor");
+        run.Resolve(true,true,true);
+        Check(run.Deposit==12600 && run.Bag.Value==0 && run.Bag.Weight==0,"unload");
+        run.Start();
+        Check(run.Phase==Phase.Home && run.More,"home waits for decision");
+        Check(!run.TryTake(100,1) && run.Bag.Value==0,"no pickup while choosing");
+        run.Decide(true);
+        Check(!run.More && run.Deposit==12600,"keep pending earnings after departure");
+        run.Resolve(true,false,true);
+        Check(run.Phase==Phase.Playing,"no empty second trip");
+        swipe.Take(new(gold.Spec,gold.Position));
+        run.Resolve(false,true,false);
+        Check(run.Deposit==0 && run.Lost==13200 && run.Phase==Phase.Caught,"lose both trips");
+        run.Start();
+        run.Decide(true);
+        Check(run.Phase==Phase.Caught && run.Bag.Value==0 && run.Bag.Weight==0,"capture is final");
+        run=new();
+        swipe=new(run);
+        run.Start();
+        swipe.Take(new(gold.Spec,gold.Position));
+        run.Resolve(true,false,false);
+        run.Decide(true);
+        Check(run.Phase==Phase.Home && !run.More,"empty kitchen");
+        run.Decide(false);
+        run.Resolve(false,true,false);
+        Check(run.Phase==Phase.Banked && run.Deposit==600,"banked");
     }
 
     static void Layouts()
@@ -122,6 +164,7 @@ static class Regression
     {
         SightAndSound();
         LaserAndContacts();
+        Pickup();
         Home();
         Layouts();
         Console.WriteLine($"PASS: {checks} gameplay checks");

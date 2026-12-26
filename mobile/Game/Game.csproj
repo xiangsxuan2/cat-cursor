@@ -6,6 +6,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../Rules/Rules.fsproj" />
+    <TrimmableAssembly Include="FSharp.Core" />
     <Content Include="../../Sounds/tap.wav" Link="wwwroot/tap.wav" CopyToPublishDirectory="PreserveNewest"/>
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.5"/>
     <Compile Include="../../windows/Maths.cs;../../windows/Rig.cs;../../windows/Pose.cs;../../windows/Style.cs"/>
