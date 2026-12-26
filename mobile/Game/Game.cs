@@ -11,13 +11,14 @@ public partial class Game
     static int catching, catches;
     static float resting;
     const float Contact = .12f;
-    static readonly (float x, float y)[] fish = [(78,415),(278,360),(96,190),(292,118),(184,277)];
+    static readonly (float x, float y)[] fish = [(78,415),(278,360),(64,196),(292,118),(185,259)];
 
-    public static void Main() => Reset();
+    public static void Main() => Reset(0);
 
     [JSExport]
-    public static void Reset()
+    public static void Reset(int choice)
     {
+        SetupKitchen(choice);
         cat = new Animator { heading = -2.03f };
         x = 180; y = 489;
         vx = vy = elapsed = collected = state = 0;
@@ -33,30 +34,7 @@ public partial class Game
         float dt = Math.Clamp((float)seconds, 0, .04f);
         if (state == 0 && targetX >= 0) state = 1;
         if (state == 0) Rest(dt);
-        if (state == 1)
-        {
-            elapsed += dt;
-            float dx = targetX < 0 ? 0 : (float)targetX - x;
-            float dy = targetX < 0 ? 0 : (float)targetY - y;
-            float gain = Min(10, 315 / Max(1, Sqrt(dx*dx + dy*dy)));
-            float blend = 1 - Exp(-15*dt);
-            vx += (dx*gain - vx)*blend;
-            vy += (dy*gain - vy)*blend;
-            x = Math.Clamp(x + vx*dt, 27, 333);
-            y = Math.Clamp(y + vy*dt, 63, 535);
-            float speed = Sqrt(vx*vx + vy*vy);
-            if (speed > 20 && (catching < 0 || cat.t >= Contact)) {
-                float turn = Atan2(-vy, vx) - cat.heading;
-                cat.heading += Atan2(Sin(turn), Cos(turn))*blend;
-            }
-            cat.gait = 1 + speed/134;
-            if (Near(RobotX, 320, 35) || Near(360-RobotX, 168, 35) || elapsed >= 45)
-                state = 3;
-            else if (collected == (1<<fish.Length)-1 && Near(180, 496, 45))
-                state = 2;
-            else
-                Animate(dt, speed);
-        }
+        if (state == 1) Play(dt,(float)targetX,(float)targetY);
         if (state >= 2)
         {
             catching = -1;
@@ -69,7 +47,13 @@ public partial class Game
             else cat.play(elapsed >= 45 ? Act.sleep : Act.fall);
         }
         cat.step(dt);
-        if (catching >= 0 && cat.t >= Contact) collected |= 1 << catching;
+        if (catching >= 0 && cat.t >= Contact && (collected & (1<<catching))==0)
+        {
+            collected |= 1<<catching;
+            int price = Price(catching);
+            value += price;
+            weight += Weight(catching);
+        }
         var frame = Rig.Build(cat.pose, skin, cat.heading + cat.spin, cat.eyes, -1, cat.time);
         var head = frame.u.headC;
         var forward = frame.u.headF;
@@ -77,6 +61,7 @@ public partial class Game
         foreach (var p in fish) { data.Add(p.x); data.Add(p.y); }
         // Click target and projected paw, then facial expression and animation timing.
         data.AddRange([catching,cat.t,frame.paw.x,frame.paw.y,cat.heading,(int)cat.eyes,cat.pose.mouth,Contact,cat.act == Act.sleep ? 1 : 0]);
+        AddKitchen(data);
         foreach (var p in frame.prims)
             data.AddRange([p.info.x,p.a.x,p.a.y,p.a.z,p.a.w,p.b.x,p.b.y,p.b.z,p.b.w]);
         return data.ToArray();
@@ -89,7 +74,7 @@ public partial class Game
         for (int i=0; i<fish.Length; i++)
         {
             var p = fish[i];
-            if ((collected & (1 << i)) != 0 || !Near(p.x, p.y, 34)) continue;
+            if ((collected & (1 << i)) != 0 || weight + Weight(i) > Capacity || !Near(p.x, p.y, 34)) continue;
             catching = i;
             resting = 0;
             cat.heading = Atan2(y-22-p.y, p.x-x);

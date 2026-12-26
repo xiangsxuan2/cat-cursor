@@ -5,14 +5,20 @@
 <link rel="icon" href="data:,"><title>猫猫大劫案 · 午夜厨房</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#173c40;color:#fff5cf;font:bold 16px system-ui;display:grid;place-items:center;height:100vh;height:100dvh;overflow:hidden;user-select:none;touch-action:none}
-main{width:min(96vw,54dvh,480px);text-align:center}header,footer{display:flex;align-items:center;justify-content:space-between;padding:9px 5px}
+main{width:min(96vw,calc((100dvh - 158px)*.64),480px);text-align:center}header,footer{display:flex;align-items:center;justify-content:space-between;padding:9px 5px}
 h1{margin:0;font-size:clamp(18px,3.3dvh,28px);letter-spacing:1px}
 b,button{color:#203e40;background:#ffcf64;border:0;border-radius:20px;padding:7px 12px;font:bold 15px system-ui}
 canvas{width:100%;display:block;border-radius:24px;border:4px solid #ffe9b6;background:#aad5bc}
 footer{font-size:14px}button{background:#ffedc4;cursor:pointer}#time{color:#ffd877}
+
+select{font:inherit;background:#295459;color:#fff2cc;border:1px solid #80ad9f;border-radius:12px;padding:5px}
+aside{display:flex;align-items:center;gap:10px;font-size:13px;margin:0 5px 8px}
+#tip{font-size:13px;text-align:left}button{flex:none}
+@media(max-height:620px){header,footer{padding:3px}h1,button,b,header{font-size:12px}aside,#tip{font-size:11px}main{width:min(96vw,calc((100dvh - 115px)*.64))}}
 </style>
 <main>
-<header><h1>猫猫大劫案</h1><span id="time">45 秒</span><b id="score">鱼干 0/5</b></header>
+<header><h1>猫猫大劫案</h1><span id="time">45 秒</span><b id="score">收益 0</b></header>
+<aside><select aria-label="选择猫猫"></select><span id="trait"></span></aside>
 <canvas width="720" height="1120" aria-label="午夜厨房"></canvas>
 <footer><span id="tip">正在唤醒小猫…</span><button>重来</button></footer>
 </main>
