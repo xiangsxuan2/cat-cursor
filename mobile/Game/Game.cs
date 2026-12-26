@@ -25,7 +25,7 @@ public partial class Game
 
 sealed class Kitchen
 {
-    readonly Trait trait;
+    readonly CatStats stats;
     readonly List<Owner> owners;
     readonly List<Body> props;
     readonly Hearing hearing=new();
@@ -37,12 +37,11 @@ sealed class Kitchen
     Body? shelter;
     float resting;
     bool AtNest => Run.Safe(Point2.Distance(cat.Position,FloorPlan.Nest));
-    float Range => 139*trait.Sight;
 
     public Kitchen(int choice,int stage)
     {
         swipe=new(Session);
-        trait=Trait.Cats[choice];
+        stats=Cats.ForChoice(choice);
         (props,owners)=Levels.Create(stage);
     }
 
@@ -52,18 +51,18 @@ sealed class Kitchen
         if (Session.Phase==Phase.Playing)
         {
             hearing.Begin(dt);
-            cat.Move(dt,target,296*trait.Speed*Session.Bag.Speed(trait.Burden),props,trait.Response);
-            hearing.Contacts(cat.Position,props,trait.Sound*trait.Lure);
-            var intent=swipe.Plan(cat.Position,target,props,trait.Hide);
+            cat.Move(dt,target,stats.MoveSpeed(Session.Bag),props,stats.Response);
+            hearing.Contacts(cat.Position,props,stats.Noise);
+            var intent=swipe.Plan(cat.Position,target,props,stats.Hide);
             shelter=intent.Shelter;
             bool safe=AtNest;
             bool caught=false;
             foreach(var owner in owners)
-                caught |= owner.Tick(dt,cat.Position,safe || shelter!=null,Range,props,hearing);
+                caught |= owner.Tick(dt,cat.Position,safe || shelter!=null,stats.SightRange,props,hearing);
             Session.Resolve(safe,caught,props.Exists(b=>b.Active && b.Spec.Value>0));
             if (Session.Phase==Phase.Playing)
             {
-                bool started=swipe.Tick(dt,cat.Position,props,trait.Reach,intent.Collecting);
+                bool started=swipe.Tick(dt,cat.Position,props,stats.Reach,intent.Collecting);
                 Animate(dt,started);
             }
             else swipe.Clear();
@@ -133,7 +132,7 @@ sealed class Kitchen
         foreach(var owner in owners)
         {
             data.AddRange([owner.Position.X,owner.Position.Y,owner.Angle,(int)owner.Mode]);
-            Vision.Fan(data,owner.Position,owner.Angle,Range,props);
+            Vision.Fan(data,owner.Position,owner.Angle,stats.SightRange,props);
         }
         foreach(var p in frame.prims)
             data.AddRange([p.info.x,p.a.x,p.a.y,p.a.z,p.a.w,p.b.x,p.b.y,p.b.z,p.b.w]);

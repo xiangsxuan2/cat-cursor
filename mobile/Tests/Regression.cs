@@ -10,6 +10,32 @@ static class Regression
         checks++;
     }
 
+    static void CatAbilities()
+    {
+        // Order matches the picker. Check every modifier, including the unchanged ones.
+        (float speed,float burden,float turn,float noise,float sight,float reach,float hide)[] expected =
+        [
+            (1,.65f,1,1,1,0,0), (1,1,1,1,.8f,0,0),
+            (1.12f,1,1,1,1,0,0), (1,1,1.6f,1,1,0,0),
+            (1,1,1,.65f,1,0,0), (1,1,1,1,1,11,0),
+            (1,1,1,1,1,0,14), (1,1,1,1.5f,1,0,0)
+        ];
+        Check(Cats.Count==expected.Length,"cat count");
+        for(int i=0;i<expected.Length;i++)
+        {
+            var c=Cats.ForChoice(i);
+            Check((c.Speed,c.Burden,c.Response,c.Noise,c.Sight,c.Reach,c.Hide)==expected[i],
+                $"modifiers for picker index {i}");
+        }
+        var combo=Cats.Compose([Ability.NewNoiseRadius(.65f),Ability.NewNoiseRadius(1.5f),
+            Ability.NewExtraReach(11),Ability.NewExtraReach(3),Ability.NewExtraHide(5),
+            Ability.NewMoveSpeed(1.12f),Ability.NewLoadPenalty(.65f)]);
+        Check(combo.Noise==.65f*1.5f && combo.Reach==14 && combo.Hide==5,"stack factors and distances");
+        Check(combo.MoveSpeed(new Bag(600,4))==296*1.12f*(1-.055f*4*.65f),"speed with load");
+        Check(Cats.Compose([]).MoveSpeed(Bag.Empty)==296 && Cats.ForChoice(5).Reach==11,
+            "composition leaves base and roster unchanged");
+    }
+
     static void SightAndSound()
     {
         var crate=new Body(new(Art.Box,20,Cover:true,Shelter:true),new(155,200));
@@ -194,6 +220,7 @@ static class Regression
     }
     public static void Main()
     {
+        CatAbilities();
         SightAndSound();
         LaserAndContacts();
         Pickup();

@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Run.fs" />
+    <Compile Include="Cats.fs" />
     <Compile Include="Interaction.fs" />
   </ItemGroup>
 </Project>

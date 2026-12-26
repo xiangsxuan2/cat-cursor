@@ -46,12 +46,3 @@ static class FloorPlan
     }
     public static Point2 Heading(float angle) => new(Cos(angle),Sin(angle));
 }
-
-record Trait(float Speed=1, float Burden=1, float Reach=0, float Response=1, float Sound=1,
-    float Sight=1, float Hide=0, float Lure=1)
-{
-    public static readonly Trait[] Cats = [
-        new(Burden:.65f), new(Sight:.8f), new(Speed:1.12f), new(Response:1.6f),
-        new(Sound:.65f), new(Reach:11), new(Hide:14), new(Lure:1.5f)
-    ];
-}
