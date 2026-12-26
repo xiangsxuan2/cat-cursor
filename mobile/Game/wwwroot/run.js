@@ -19,6 +19,22 @@ const modes=[
 ]
 const difficulties=['标准','轻松','困难']
 const $=id=>document.getElementById(id)
+
+function report(d,ready){
+  const food=d.props.filter(b=>b.taken).length
+  const cups=d.props.filter(b=>b.broken).length
+  const home=d.state===2
+  const title=home && ready && !d.chases?'从未被发现的传说':
+    !home && d.lost>=600?'人为财死，猫为鱼亡':
+    cups>=2?'厨房拆迁队':d.escapes>=2?'遛主人专家':
+    !home && !food?'偷了个寂寞':!home && d.state===5?'只差一秒':
+    !home?'嘴角还有鱼鳞':!ready?'搬运小能手':!d.more?'厨房清空大师':'满载而归'
+  const rows=[['偷走食物',food+' 件'],['打碎杯子',cups+' 个'],['戏耍主人',d.escapes+' 次'],
+    [home?'行动时间':'存活时间',Number(d.elapsed.toFixed(1))+' 秒'],[home?'窝内暂存':'损失金额',(home?d.deposit:d.lost)+' 金币']]
+  return '<section class="report"><canvas id="portrait" width="240" height="192"></canvas>'+
+    '<h3>本次作案报告</h3><strong>🏅 '+title+'</strong><dl>'+
+    rows.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')+'</dl></section>'
+}
 export function campaign(Game,picker,release){
   const panel=$('panel')
   let level=1,total=0,mode=0,difficulty=0,layout=1,quota=0,objective=''
@@ -31,9 +47,9 @@ export function campaign(Game,picker,release){
     begin()
   }
   function close(){panel.close()}
-  function show(title,desc,buttons,cancel){
+  function show(title,desc,buttons,cancel,details=''){
     release()
-    panel.innerHTML='<h2>'+title+'</h2><p>'+desc+'</p><div class="actions"></div>'
+    panel.innerHTML='<h2>'+title+'</h2>'+details+'<p>'+desc+'</p><div class="actions"></div>'
     for(const [text,act] of buttons){
       const button=document.createElement('button')
       button.textContent=text
@@ -105,7 +121,7 @@ export function campaign(Game,picker,release){
   }
   $('mode').onclick=choose
   $('help').onclick=()=>show('午夜厨房',
-    modes[mode][0]+' · '+difficulties[difficulty]+'<br>'+modes[mode][1]+'<br><br>按住拖动激光红点，猫咪会追着光跑。松手停下。把光点停在食物上，或靠近后松手拾取。<br><br>避开扇形视野，绕到家具背后甩开主人。纸箱旁松手藏身，再亮起光点就会出来。碰碎杯子或碰到凳子会引来附近的主人。<br><br>拿得越多跑得越慢。回窝可卸货再偷，达到目标后可撤离。失手会丢失本关收益。', [['继续',()=>{}]],true)
+    modes[mode][0]+' · '+difficulties[difficulty]+'<br>'+modes[mode][1]+'<br><br>按住拖动激光红点，猫咪会追着光跑。松手停下。把光点停在食物上，或靠近后松手拾取。<br><br>避开扇形视野，绕到家具背后甩开主人。纸箱旁松手藏身，再亮起光点就会出来。碰碎杯子或碰到凳子会引来附近的主人。<br><br>拿得越多跑得越慢。回窝可卸货再偷，达到目标后可撤离。失手会丢失本关收益。<br><br>甩开所有主人半秒或逃回窝，算戏耍一次。整关没被看见就能在撤离时获得「从未被发现的传说」。', [['继续',()=>{}]],true)
   $('reset').onclick=()=>mode===5
     ?show('结束本轮？','重玩会清空本轮金币并回到第一关。',[['取消',()=>{}],['重新开始',restart]],true)
     :show('重玩本关？','清空本关收益，已撤离的金币保留。',
@@ -130,16 +146,16 @@ export function campaign(Game,picker,release){
         if(ready)choices.push(['安全撤离',()=>bank(d)])
         if(!ready){
           const todo=mode===2?'还有食物没拿完':mode===4?'还需要带回黄金罐头':'还差 '+(quota-d.deposit)+' 金币'
-          show('已暂存 '+d.deposit+' 金币',todo+'，再出发一趟。',choices)
+          show('已暂存 '+d.deposit+' 金币',todo+'，再出发一趟。',choices,false,report(d,false))
           return
         }
-        show('带回 '+d.deposit+' 金币',d.more?'卸货再出发，至少再带一件回来。被抓会丢掉本关全部收益。':'厨房搬空了！撤离后进入下一关。',choices)
+        show('带回 '+d.deposit+' 金币',d.more?'卸货再出发，至少再带一件回来。被抓会丢掉本关全部收益。':'厨房搬空了！撤离后进入下一关。',choices,false,report(d,true))
       }
       if(d.state===3 && mode===5){
-        show('本轮结束','通过 '+(level-1)+' 关，已撤离 '+total+' 金币。',[['重新开始',restart]])
+        show('本轮结束','通过 '+(level-1)+' 关，已撤离 '+total+' 金币。',[['重新开始',restart]],false,report(d,false))
         return
       }
-      if(d.state===3||d.state===5||d.state===6)show(d.state===5?'时间到了':d.state===6?'被发现了！':'被抓住了！','本关丢失 '+d.lost+' 金币，已存 '+total+' 金币。',[['再试一次',begin]])
+      if(d.state===3||d.state===5||d.state===6)show(d.state===5?'时间到了':d.state===6?'被发现了！':'被抓住了！',(mode===6?'本页今日最佳 ':'已存 ')+total+' 金币。',[['再试一次',begin]],false,report(d,false))
     }
   }
 }

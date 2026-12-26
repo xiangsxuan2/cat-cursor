@@ -49,6 +49,9 @@ sealed class Kitchen
     static readonly Style skin=new() {head=1.25f};
     Body? shelter;
     float resting;
+    double elapsed;
+    int chases, escapes;
+    float unseen, celebration;
     bool AtNest => Run.Safe(Point2.Distance(cat.Position,FloorPlan.Nest));
 
     public Kitchen(int choice,int stage,Mode mode=Mode.Classic,Difficulty difficulty=Difficulty.Normal)
@@ -78,20 +81,34 @@ sealed class Kitchen
             }
             Session.Advance(dt,seen);
             Session.Resolve(safe,caught,props.Exists(b=>b.Active && b.Spec.Value>0));
+            elapsed+=dt;
+            // A crowd is one pursuit. Brief sight-line flicker isn't an escape.
+            if (seen)
+            {
+                if (chases==escapes) chases++;
+                unseen=0;
+            }
+            else if (chases>escapes && (safe || (unseen+=dt)>=.5f)) escapes++;
             if (Session.Phase==Phase.Playing)
             {
                 bool started=swipe.Tick(dt,cat.Position,props,stats.Reach,intent.Collecting);
                 Animate(dt,started);
             }
-            else swipe.Clear();
+            else
+            {
+                swipe.Clear();
+                swipe.Cargo.Clear();
+                celebration=0;
+            }
         }
         else if (Session.Phase==Phase.Ready) Rest(dt);
 
-        if (Session.Phase is Phase.Caught or Phase.TimedOut or Phase.Spotted) pose.play(Act.fall);
-        if (Session.Phase==Phase.Home)
+        if (Session.Phase is Phase.Caught or Phase.TimedOut or Phase.Spotted or Phase.Home)
         {
-            pose.heading=-PI/2;
-            pose.play(Act.purr);
+            celebration+=dt;
+            bool rolling=Session.Phase==Phase.Home && celebration<2*PI/pose.rollSpeed;
+            pose.heading=rolling ? -.25f : -PI/2;
+            pose.play(rolling ? Act.roll : Session.Phase==Phase.Home ? Act.purr : Act.sit);
         }
         pose.step(dt);
     }
@@ -152,6 +169,8 @@ sealed class Kitchen
             data.AddRange([owner.Position.X,owner.Position.Y,owner.Angle,(int)owner.Mode]);
             Vision.Fan(data,owner.Position,owner.Angle,stats.SightRange,props);
         }
+        data.AddRange([elapsed,chases,escapes,swipe.Cargo.Count]);
+        foreach(int price in swipe.Cargo) data.Add(price);
         foreach(var p in frame.prims)
             data.AddRange([p.info.x,p.a.x,p.a.y,p.a.z,p.a.w,p.b.x,p.b.y,p.b.z,p.b.w]);
         return data.ToArray();

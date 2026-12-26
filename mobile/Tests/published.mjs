@@ -20,11 +20,17 @@ for(let i=0;i<breeds.length;i++){
   const first=move(82,411,42)
   assert.equal(first.value,100)
   assert.equal(first.weight,1)
+  assert.deepEqual(Array.from(first.cargo),[100])
+  assert.equal(first.chases,0)
   assert.equal(move(180,496,42).deposit,100)
+  const homeTime=move().elapsed
+  assert.equal(move(-1,0,10).elapsed,homeTime)
   Game.Decide(true)
   const next=move()
   assert.equal(next.state,1)
   assert.equal(next.weight,0)
+  assert.equal(next.cargo.length,0)
+  assert.ok(next.elapsed>homeTime)
   assert.equal(next.deposit,100)
   assert.equal(move(280,366,60).value,250)
   assert.equal(move(180,496,55).deposit,350)
@@ -48,6 +54,11 @@ for(let i=0;i<130&&chase.state!==3;i++){
   chase=move(o.x+12,o.y)
 }
 assert.equal(chase.state,3)
+assert.ok(chase.chases>chase.escapes)
+assert.equal(move().elapsed,chase.elapsed)
+Game.Begin(0,1)
+assert.equal(move().chases,0)
+assert.equal(move().elapsed,0)
 console.log('PASS: published WASM, eight cats, two trips, shelter, later kitchen and capture')
 
 // Recorded input paths for the normal and mirrored kitchens.
@@ -103,6 +114,7 @@ for(let i=0;i<130 && stealth.state!==6;i++){
   stealth=move(o.x+12,o.y)
 }
 assert.equal(stealth.state,6)
+assert.equal(stealth.chases,1)
 for(const [difficulty,speed] of [[0,54],[1,45],[2,68]]){
   Game.BeginChallenge(0,1,0,difficulty,0)
   assert.ok(Math.abs(move(180,496).owners[0].x-64-.02*speed)<.001)

@@ -16,8 +16,11 @@ export function decodeFrame(data){
     const [x,y,angle,mode,count]=take(5)
     return {x,y,angle,mode,fan:take(count*2)}
   })
+  const [elapsed,chases,escapes,count]=take(4)
+  const cargo=take(count)
   const bones=[]
   while(offset<data.length)bones.push(take(9))
   return {state,deposit,lost,more,value,weight,x,y:cy+22,safe,nx,ny,noise,hx,hy,fx,fz,
-    open,eyes,mouth,sleeping,t,px,py,contact,props,owners,bones,load:Math.min(1.2,weight/10)}
+    open,eyes,mouth,sleeping,t,px,py,contact,props,owners,bones,elapsed,chases,escapes,cargo,
+    load:Math.min(1.2,weight/10)}
 }

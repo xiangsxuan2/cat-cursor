@@ -1,13 +1,14 @@
 import {score} from './music.js?v=tiptoe1'
 import {mixer} from './mixer.js?v=tiptoe1'
-import {decodeFrame} from './frame.js?v=classic3'
-import {campaign,breeds} from './run.js?v=goals1'
+import {decodeFrame} from './frame.js?v=paws1'
+import {campaign,breeds} from './run.js?v=paws1'
 import {drawVision} from './guards.js?v=classic3'
 const canvas = document.querySelector('canvas'), ctx = canvas.getContext('2d')
 const tip = document.querySelector('#tip')
 ctx.scale(2,2)
 const ink='#243b41', cream='#fff2cc'
-function oval(x,y,w,h,color){
+function oval(...args){ellipse(ctx,...args)}
+function ellipse(ctx,x,y,w,h,color){
   ctx.fillStyle=color
   ctx.beginPath()
   ctx.ellipse(x,y,w,h,0,0,Math.PI*2)
@@ -117,8 +118,9 @@ function crate(x,y,occupied,scale=1){
   box(-26,-20,52,6,2,'#ffd28c')
   box(-5,2,10,16,1,'#ffcf80')
   if(occupied)for(const i of [-8,8]){
-    oval(i,-7,5,5,'#ffd464')
-    oval(i,-7,2,4,ink)
+    const t=performance.now()/1000, blink=t%3<.12
+    oval(i,-7,5,blink?1:5,'#ffd464')
+    if(!blink)oval(i+2*Math.sin(t*3),-7,2,4,ink)
   }
   ctx.restore()
 }
@@ -169,11 +171,66 @@ function owner({x,y,angle:a,mode}){
   label(['','♪','！','？'][mode],x,y-25,20,mode===2?'#d22e45':ink)
 }
 
-function kitten(d){
+
+function reactions(){
+  let prev, heading, jump=0, snack=0, skid=0, marks=[]
+  return (d,hidden)=>{
+    const t=d.elapsed, dt=t-(prev?.elapsed??0)
+    if(!prev || dt<=0 || d.state!==1 || hidden || prev.hidden){
+      heading=null
+      if(dt<=0)prev=null
+      jump=snack=skid=0
+      marks=[]
+    }
+    const vx=prev?(d.x-prev.x)/dt:0, vy=prev?(d.y-prev.y)/dt:0
+    const speed=Math.hypot(vx,vy)
+    if(d.chases>(prev?.chases??0) && d.state===1 && !hidden)jump=t+.38
+    if(!hidden && d.cargo.length>(prev?.cargo.length??0) && d.cargo.at(-1)===250)snack=t+.75
+    if(heading?.speed>140 && speed>30 && (vx*heading.vx+vy*heading.vy)<.75*speed*heading.speed && t>skid){
+      skid=t+.28
+      const a=Math.atan2(heading.vy,heading.vx)
+      for(let i=0;i<4;i++)marks.push({t,x:d.x-10*i*Math.cos(a),y:d.y-10*i*Math.sin(a),a})
+    }
+    marks=marks.filter(m=>t-m.t<.65)
+    for(const m of marks){
+      ctx.save()
+      ctx.translate(m.x,m.y)
+      ctx.rotate(m.a)
+      ctx.globalAlpha=.45*(1-(t-m.t)/.65)
+      oval(0,0,3,3.5,ink)
+      for(const y of [-3,0,3])oval(4,y,1.3,1.3,ink)
+      ctx.restore()
+    }
+    // Compare over a short interval so fast displays can also trigger skids.
+    if(!heading || t-heading.t>.09)heading={vx,vy,speed,t}
+    prev={x:d.x,y:d.y,elapsed:t,cargo:d.cargo,chases:d.chases,hidden}
+    d.puff=Math.sin(Math.PI*Math.max(0,jump-t)/.38)
+    d.yum=snack>t
+    d.lean=(skid>t ? .24*Math.sin((skid-t)*12):0)+d.load*Math.min(speed/100,1)*.14*Math.sin(t*14)
+  }
+}
+function stack(d){
+  const items=d.cargo
+  if(!items.length)return
+  ctx.save()
+  ctx.translate(d.x-d.fx*19,Math.max(20+items.length*10,d.y-41-18*d.puff))
+  ctx.rotate(d.lean*1.8)
+  items.forEach((price,i)=>{
+    ctx.save()
+    ctx.translate(i%2?3:-2,-10*i)
+    ctx.scale(.54,.54)
+    food(0,0,0,price)
+    ctx.restore()
+  })
+  ctx.restore()
+}
+function kitten(d,ctx){
+  const oval=(...args)=>ellipse(ctx,...args)
   const {x,y,hx,hy,fx,fz,open,bones}=d
   oval(x,y,27,8,'#26564f55')
   ctx.save()
-  ctx.translate(x,y)
+  ctx.translate(x,y-18*(d.puff||0))
+  ctx.rotate(d.lean||0)
   ctx.scale(.79,-.79)
   ctx.translate(-120,-58)
   bones.sort((a,b)=>a[3]+a[7]-b[3]-b[7])
@@ -186,7 +243,7 @@ function kitten(d){
       const pad=outline?2:0
       const n=Math.max(1,Math.ceil(Math.hypot(a-c,b-e)/3))
       for(let i=0;i<=n;i++){
-        const u=i/n, size=(r+(s-r)*u)*(part===0?1+d.load*.85:1)+pad
+        const u=i/n, size=(r+(s-r)*u)*(part===0?1+d.load*.5:part===9?1+1.4*(d.puff||0):1)+pad
         oval(a+(c-a)*u,b+(e-b)*u,size,size,color)
       }
     }
@@ -201,8 +258,8 @@ function kitten(d){
     for(const i of [-1,1]){
       const offset=fx*13+i*10
       if(Math.abs(offset)>20)continue
-      if(d.eyes!==0){
-        labelEye(d.eyes,hx+offset,hy)
+      if(d.eyes!==0 || d.yum){
+        labelEye(ctx,d.yum?1:d.eyes,hx+offset,hy)
         continue
       }
       oval(hx+offset,hy,5,6*open+.5,'#ffc957')
@@ -210,11 +267,15 @@ function kitten(d){
       oval(hx+offset-1,hy+2,1,open,'white')
     }
     oval(hx+fx*15,hy-6,2.8,1.9,'#ffa28e')
-    if(d.mouth>.1)oval(hx+fx*15,hy-11,3,4*d.mouth,'#ffa28e')
+    if(d.yum || d.lick){
+      const side=d.lick?8:0
+      if(d.lick)oval(hx+side,hy-17,6,6,cream)
+      oval(hx+fx*15+side*.6,hy-11,3,4+2*Math.sin(d.elapsed*26),'#ff7390')
+    }else if(d.mouth>.1)oval(hx+fx*15,hy-11,3,4*d.mouth,'#ffa28e')
   }
   ctx.restore()
 }
-function labelEye(mode,x,y){
+function labelEye(ctx,mode,x,y){
   ctx.strokeStyle='#ffc957'
   ctx.lineWidth=2
   ctx.beginPath()
@@ -229,7 +290,7 @@ function labelEye(mode,x,y){
 }
 export async function start(){
   tip.textContent='加载游戏引擎'
-  const {dotnet}=await import('./_framework/dotnet.js?v=goals1')
+  const {dotnet}=await import('./_framework/dotnet.js?v=paws1')
   tip.textContent='启动游戏引擎'
   const runtime=await dotnet.create()
   tip.textContent='加载关卡'
@@ -322,9 +383,30 @@ export async function start(){
       '碰杯引开主人，从另一边绕过去','绕到餐桌背后，甩开追捕',
       '凳子能挡住视线，碰到它会发出响声','两个纸箱都能藏身，靠近后松手',
       '两名主人各自巡逻，留意交叉视野','等主人转身，再沿桌边穿过厨房','黄金罐头很重，记得规划回家的路']
+  const react=reactions()
+  let portraitTime=0
+  function portrait(canvas,dt){
+    portraitTime+=Math.min(.06,dt)
+    const d=decodeFrame(Game.Step(dt,-1,0))
+    const c=canvas.getContext('2d')
+    c.setTransform(2,0,0,2,0,0)
+    c.clearRect(0,0,120,96)
+    const won=d.state===2
+    kitten({...d,x:60,y:82,elapsed:portraitTime,lick:won && portraitTime>3.25},c)
+    c.fillStyle='#ffda86'
+    c.font='bold 22px system-ui'
+    c.fillText(won?'♥':'?',88,26+3*Math.sin(portraitTime*5))
+  }
   let last=performance.now()
   function frame(now){
-    if(run.paused){last=now;requestAnimationFrame(frame);return}
+    if(run.paused){
+      const card=document.getElementById('portrait')
+      if(card && portraitTime<6)portrait(card,(now-last)/1000)
+      last=now
+      requestAnimationFrame(frame)
+      return
+    }
+    portraitTime=0
     const d=decodeFrame(Game.Step((now-last)/1000,input.x,input.y))
     last=now
     const {props,owners,value,weight,state,noise,nx,ny}=d
@@ -342,12 +424,16 @@ export async function start(){
       ctx.stroke()
       label('♪',nx,ny-19,19,ink)
     }
+    react(d,hidden)
     for(const person of owners)owner(person)
     if(!hidden){
-      kitten(d)
+      kitten(d,ctx)
+      stack(d)
+      if(d.puff>.1)label('!',d.x+23,Math.max(46,d.y-65),23,'#be3926')
+      if(d.yum)label('♥',d.x-24,Math.max(46,d.y-56),18,'#c53953')
       if(d.sleeping)label('Z',d.x+18,d.y-64,16,ink)
       const caught=props.find(b=>b.paw&&b.taken)
-      if(caught)label('+'+caught.price,d.x,Math.max(65,d.y-65),16,ink)
+      if(caught)label('+'+caught.price,Math.max(28,Math.min(332,d.x+33)),Math.max(65,d.y-65),16,ink)
     }
     if(input.x>=0&&state===1)laser(input.x,input.y,now)
     const count=props.filter(b=>b.taken).length

@@ -49,3 +49,11 @@ aside{justify-content:flex-start;gap:10px;font-size:13px;margin:0 0 7px}
 #panel .options button[aria-pressed=true]{background:#215654;color:#fff4da}
 #panel #goal{border-left:4px solid #efb842;padding:4px 9px;min-height:50px}
 #panel h3{font-size:14px;text-align:left;margin:12px 0 4px}
+
+.report{margin-top:10px;padding:10px 12px 4px;border-radius:16px;background:#214b49;color:#fff4da;display:grid;grid-template-columns:30% 1fr;align-items:center}
+#portrait{grid-row:span 2;width:100%;background:none;border:none;border-radius:0}
+#panel .report h3{margin:0;text-align:center;color:#b4e0ca;letter-spacing:.16em;font-size:12px;align-self:end}
+.report strong{font-size:clamp(13px,4vw,17px);color:#ffd36c;text-align:center;align-self:start;padding:5px 0}
+.report dl{grid-column:1/-1;margin:6px 0;font-variant-numeric:tabular-nums}
+.report dl div{display:flex;justify-content:space-between;padding:5px;border-top:1px dashed #ffffff36}
+.report dd{margin:0;color:#ffda86}

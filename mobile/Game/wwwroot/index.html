@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" href="data:,"><title>猫猫大劫案 · 午夜厨房</title>
-<link rel="stylesheet" href="./play.css?v=goals1">
+<link rel="stylesheet" href="./play.css?v=paws1">
 <main>
 <header><h1>猫猫大劫案</h1><span id="bank"></span><b id="score"></b></header>
 <aside><select aria-label="选择猫猫"></select><span id="trait"></span></aside>
@@ -20,7 +20,7 @@
 <script type="module">
 const tip = document.querySelector('#tip')
 try {
-  const {start} = await import('./play.js?v=goals1')
+  const {start} = await import('./play.js?v=paws1')
   await start()
 } catch (error) {
   console.error(error)
