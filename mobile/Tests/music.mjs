@@ -27,14 +27,25 @@ assert.ok(peak<.8)
 assert.notDeepEqual(beats[12],beats[44])
 assert.notDeepEqual(beats[0],beats[64])
 assert.ok(beatSize(true)<beatSize(false))
-const starts=[]
+const starts=[],ramps=[]
 const context={
   currentTime:0,
-  createBuffer:(channels,n,rate)=>({duration:n/rate,getChannelData:()=>new Float32Array(n)}),
-  createBufferSource:()=>({connect(){},start(time){starts.push({time,end:this.onended})}})
+  destination:{},
+  createGain:()=>({connect(){},gain:{
+    value:1,cancelScheduledValues(){},setValueAtTime(){},
+    linearRampToValueAtTime(value,time){ramps.push({value,time})}
+  }}),
+  createBuffer(channels,n,rate){
+    const data=Array.from({length:channels},()=>new Float32Array(n))
+    return {duration:n/rate,getChannelData:i=>data[i]}
+  },
+  createBufferSource:()=>({
+    connect(node){this.node=node},
+    start(time){starts.push({time,end:this.onended,buffer:this.buffer,node:this.node})}
+  })
 }
-let chasing=false
-score(context,()=>chasing)
+let chasing=false,mix=settings()
+const homeCue=score(context,()=>chasing,()=>mix)
 assert.equal(starts.length,2)
 chasing=true
 starts[0].end()
@@ -46,6 +57,40 @@ for(const [i,bpm] of [116,116,144,116].entries()){
   assert.ok(Math.abs(starts[i+1].time-starts[i].time-60/bpm)<1/rate)
 }
 console.log('PASS: 96 bars, stereo tails, mono fold-down and chase transitions. Peak',peak,'RMS dBFS',10*Math.log10(energy/samples))
+// Queue holds beats 3 and 4. Request a cue just before the bar changes.
+const beat=starts[3]
+context.currentTime=beat.time+beat.buffer.duration*.7
+homeCue()
+const cue=starts[5],notes=cue.buffer.getChannelData(0)
+assert.equal(cue.time,beat.time+beat.buffer.duration*.75)
+assert.equal(cue.node,context.destination)
+assert.notEqual(cue.node,beat.node)
+assert.equal(cue.end,undefined)
+assert.ok(notes.some(v=>Math.abs(v)>.1))
+assert.ok(notes.every(v=>Math.abs(v)<.4))
+assert.ok(Math.abs(notes.at(-1))<1e-6)
+assert.ok(ramps[0].value<1 && ramps[1].value===1 && ramps[1].time>cue.time+beat.buffer.duration)
+for(const mute of [{volume:0},{keys:0}]){
+  mix=settings(mute)
+  homeCue()
+  assert.equal(starts.length,6)
+}
+console.log('PASS: nest cue lands on next sixteenth, ducks only the backing and respects both faders')
+function firstBeat(returning,hidden,chase,keys=70){
+  const left=new Float32Array(beatSize(chase))
+  createMusic()(left,new Float32Array(left.length),chase,settings({keys}),hidden,returning)
+  return left
+}
+for(const chase of [true,false]){
+  const ordinary=firstBeat(false,false,chase),returning=firstBeat(true,false,chase)
+  assert.ok(returning.some((sample,i)=>Math.abs(sample-ordinary[i])>.05))
+  assert.deepEqual(firstBeat(true,true,chase),firstBeat(false,true,chase))
+  assert.deepEqual(firstBeat(true,false,chase,0),firstBeat(false,false,chase,0))
+}
+starts.length=0
+score(context,()=>false,()=>settings(),()=>false,()=>true)
+assert.deepEqual(starts[0].buffer.getChannelData(0),firstBeat(true,false,false))
+console.log('PASS: celesta joins stealth and chase, leaves room for hiding, and follows the keys fader')
 assert.equal(settings({tempo:999}).tempo,136)
 assert.equal(settings({swing:null}).swing,59)
 const loud=settings(Object.fromEntries(Object.keys(controls).map(k=>[k,1000])))
@@ -56,7 +101,7 @@ for(const tempo of [96,136]){
     const hide=i%16>=12, chase=i%16<8
     const mix={...loud,tempo,volume:i===33?0:100}
     const L=new Float32Array(beatSize(chase,mix)),R=new Float32Array(L.length)
-    play(L,R,chase,mix,hide)
+    play(L,R,chase,mix,hide,i%8>=4)
     assert.ok(Math.abs(L[0]-end)<.08)
     end=L.at(-1)
     for(const channel of [L,R]){

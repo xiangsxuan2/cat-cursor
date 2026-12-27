@@ -38,40 +38,89 @@ const reply=[
   [0,0,64,0,0,68,71,0], [0,0,0,74,73,0,0,0]
 ]
 
+// The same harmony drives the backing band and the short cue at the nest.
+function chart(beat){
+  return Math.floor(beat/32)%4===2?bridge:changes
+}
+
+// A cycle with linear interpolation. Four-note chords used to evaluate hundreds
+// of thousands of trigonometric functions on the game's thread in a single beat.
+const cycle=4096, table=new Float32Array(cycle+1)
+for(let i=0;i<=cycle;i++)table[i]=Math.sin(i*2*Math.PI/cycle)
+function wave(x){
+  const p=x*(cycle/(2*Math.PI)),i=Math.floor(p),j=i&(cycle-1)
+  return table[j]+(p-i)*(table[j+1]-table[j])
+}
+const phaseStep=key=>2*Math.PI*440*2**((key-69)/12)/rate
+const fade3=Math.exp(-3/rate),fade4=Math.exp(-4/rate),fade9=Math.exp(-9/rate)
+const keyTail=new Float32Array(cycle+1)
+for(let i=0;i<=cycle;i++)keyTail[i]=(1-i/cycle)**1.35
+
+// Felt mallet, a short bright partial and a longer, slightly detuned body.
+function celesta(out,offset,key,level,duration){
+  if(!level)return
+  const step=phaseStep(key),count=Math.round(duration*rate)
+  for(let j=0,ring=1;j<count;j++,ring*=fade9){
+    const x=j*step,t=1-j/count
+    out[offset+j]+=level*Math.min(1,j/94)*t*t*
+      (.75*wave(x)+.25*wave(1.002*x)+ring*(.25*wave(3.01*x)+.16*wave(5.37*x)))
+  }
+}
+
+// Chord keys repeat with different durations. Reuse each key's dry waveform
+// and apply velocity and release at mix time. Only the chart's pitches are cached.
+const piano=new Map()
+function electric(x,t,mod,decay){
+  return wave(x+.12*wave(28*t)+mod*wave(2*x))+.32*wave(x*1.003)+.13*wave(2.01*x)*decay
+}
+function playKey(out,offset,key,level,count){
+  let note=piano.get(key)
+  if(!note||note.length<count){
+    note=new Float32Array(count)
+    const step=phaseStep(key)
+    for(let j=0,e4=1,e9=1;j<count;j++,e4*=fade4,e9*=fade9){
+      note[j]=Math.min(1,180*j/rate)*electric(j*step,j/rate,.4*e9,e4)
+    }
+    piano.set(key,note)
+  }
+  for(let j=0;j<count;j++){
+    out[offset+j]+=level*note[j]*keyTail[Math.round(cycle*j/count)]
+  }
+}
+
 // Carry note tails and filtered stereo echoes across beats, even at tempo changes.
 export function createMusic(){
   const keys=new Float32Array(2*rate), rhythm=new Float32Array(rate)
   const left=new Float32Array(8591), right=new Float32Array(11417)
   let gain=0,wet=0,sample=0, l=0,r=0,seed=71, index=0
   const {sin,exp}=Math
-  return function render(L,R,alert,m=defaults,hidden=false){
+  return function render(L,R,alert,m=defaults,hidden=false,returning=false){
     const n=L.length, bar=Math.floor(index/4), b=index%4, i=bar%8
     const section=Math.floor(bar/8)%4, middle=section===2
-    const chords=middle?bridge:changes
+    const chords=chart(index)
     const [root,...voicing]=chords[i]
     const phrase=middle||(section===1&&i%2)?reply[i]:hook[i]
     const swing=(alert ? 50+(m.swing-50)*.4 : m.swing)/100
+    const bells=!hidden&&returning&&m.keys>0
     function tone(at,key,level,duration,voice){
       const offset=Math.round(at*n), count=Math.round(duration*rate)
-      const step=2*Math.PI*440*2**((key-69)/12)/rate
-      const bass=voice==='bass', lead=voice==='lead'
-      const out=bass?rhythm:keys
       level*=m[voice]/100
       if(!level)return
-      const reed=lead?m.reed/100:0
-      for(let j=0;j<count;j++){
-        const t=j/rate,x=j*step
-        const env=Math.min(1,t*(lead?75:180))*(1-j/count)**(bass||lead ? 2 : 1.35)
-        let wave=bass
-          ? sin(x)+.54*sin(2*x)+.27*sin(3*x)*exp(-6*t)
-          : sin(x+.12*sin(28*t)+(lead ? .72 : .4)*exp(-9*t)*sin(2*x))
-            +.32*sin(x*1.003)+.13*sin(2.01*x)*exp(-4*t)
-        if(lead){
-          const phase=x+.08*sin(32*t)
-          const wood=sin(phase)+.29*sin(3*phase)*exp(-3*t)+.11*sin(5*phase)*exp(-9*t)
-          wave=wave*(1-reed)+wood*reed
+      if(voice==='keys')return playKey(keys,offset,key,level,count)
+      const step=phaseStep(key)
+      const bass=voice==='bass',out=bass?rhythm:keys,reed=m.reed/100
+      for(let j=0,e3=1,e4=1,e9=1;j<count;j++,e3*=fade3,e4*=fade4,e9*=fade9){
+        const t=j/rate,x=j*step,u=1-j/count
+        const env=Math.min(1,t*(bass?180:75))*u*u
+        let sound=bass
+          ? wave(x)+.54*wave(2*x)+.27*wave(3*x)*e3*e3
+          : electric(x,t,.72*e9,e4)
+        if(!bass){
+          const phase=x+.08*wave(32*t)
+          const wood=wave(phase)+.29*wave(3*phase)*e3+.11*wave(5*phase)*e9
+          sound=sound*(1-reed)+wood*reed
         }
-        out[offset+j]+=level*env*wave
+        out[offset+j]+=level*env*sound
       }
     }
     if(!hidden&&(b===0||b===2)){
@@ -83,9 +132,20 @@ export function createMusic(){
     if(!hidden&&b===3&&(alert||i%2===1))tone(swing,chords[(i+1)%8][0]-1,.14,.24,'bass')
     for(let k=0;!hidden&&k<2;k++){
       const key=phrase[b*2+k]
-      if(key)tone(k*swing+.026,key,k ? .132 : .151,alert||phrase[b*2+k+1] ? .27 : .64,'lead')
+      if(key)tone(k*swing+.026,key,(k ? .132 : .151)*(bells ? 1-.004*m.keys : 1),alert||phrase[b*2+k+1] ? .27 : .64,'lead')
     }
-    if(alert)tone(.78,voicing[(b+i)%4]+12,.078,.18,'lead')
+    if(bells){
+      // The bell answers the reed, alternating an upward call and a descent.
+      const pitches=[voicing[1]+12,voicing[3]+12,voicing[0]+24,voicing[1]+24]
+      const line=i%2?[3,2,-1,1,0,-1,1,-1]:[0,1,2,-1,-1,3,2,1]
+      for(let k=0;k<2;k++){
+        const note=line[2*b+k],melody=phrase[b*2+k]
+        if(note<0||Math.abs(pitches[note]-melody)===1)continue
+        const level=(melody ? .092 : .136)*m.keys/100
+        celesta(keys,Math.round(k*n*swing),pitches[note],level,alert ? .36 : .64)
+      }
+    }
+    else if(!hidden&&alert)tone(.78,voicing[(b+i)%4]+12,.078,.18,'lead')
     else if(!hidden&&i%2&&b===1){
       // Two dry plucks answer the reed in the gaps.
       tone(.04,voicing[1]+12,.082,.16,'keys')
@@ -136,21 +196,54 @@ export function createMusic(){
   }
 }
 
-export function score(audio,isAlert,mix=()=>defaults,isHidden=()=>false){
-  let next=audio.currentTime+.02
+export function score(audio,isAlert,mix=()=>defaults,isHidden=()=>false,isReturning=()=>false){
+  let next=audio.currentTime+.02,index=0,current,upcoming
   const render=createMusic()
+  const backing=audio.createGain()
+  backing.connect(audio.destination)
   function queue(){
     const hidden=isHidden(),alert=!hidden&&isAlert(),m=mix()
     const buffer=audio.createBuffer(2,beatSize(alert,m),rate)
-    render(buffer.getChannelData(0),buffer.getChannelData(1),alert,m,hidden)
+    render(buffer.getChannelData(0),buffer.getChannelData(1),alert,m,hidden,isReturning())
     const source=audio.createBufferSource()
     source.buffer=buffer
-    source.connect(audio.destination)
+    source.connect(backing)
     source.onended=queue
     next=Math.max(next,audio.currentTime)
+    current=upcoming
+    upcoming={index:index++,time:next,duration:buffer.duration}
     source.start(next)
     next+=buffer.duration
   }
   queue()
   queue()
+
+  // Trigger from the game event, without waiting for either queued beat to end.
+  // Land on the next sixteenth, following any chord change within the flourish.
+  return function homeCue(){
+    const m=mix(),level=.20*m.keys/100*m.volume/100
+    if(!level)return
+    const now=audio.currentTime
+    const beat=now<upcoming.time?current:upcoming
+    const step=beat.duration/4
+    const tick=Math.max(0,Math.ceil((now-beat.time)/step))
+    const buffer=audio.createBuffer(1,Math.ceil((4*step+1)*rate),rate)
+    const out=buffer.getChannelData(0)
+    for(const [at,degree,octave,gain] of [[0,1,12,.86],[1,2,12,.93],[2,4,12,1],[4,1,24,1.15]]){
+      const i=beat.index+Math.floor((tick+at)/4)
+      const chord=chart(i)[Math.floor(i/4)%8]
+      celesta(out,Math.round(at*step*rate),chord[degree]+octave,level*gain,at===4?1:.48)
+    }
+    // Make room for the cue without turning down game sounds or breaking tempo.
+    const start=beat.time+tick*step,volume=backing.gain
+    volume.cancelScheduledValues(start)
+    volume.setValueAtTime(volume.value,start)
+    volume.linearRampToValueAtTime(.60,start+.012)
+    volume.setValueAtTime(.60,start+4*step+.14)
+    volume.linearRampToValueAtTime(1,start+4*step+.72)
+    const source=audio.createBufferSource()
+    source.buffer=buffer
+    source.connect(audio.destination)
+    source.start(start)
+  }
 }

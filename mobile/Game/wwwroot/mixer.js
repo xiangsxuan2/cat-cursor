@@ -1,4 +1,4 @@
-import {controls,settings} from './music.js?v=tiptoe1'
+import {controls,settings} from './music.js?v=moon1'
 
 const key='kitchen.mix.v1'
 export function mixer(release,listen){
@@ -16,7 +16,7 @@ export function mixer(release,listen){
     panel.innerHTML=`<h2>午夜猫步</h2>
       <p id="note">切换 A / B 对比。调整自动保存在本机。</p>
       <div class="mixRow"><button>A</button><button>B</button>
-        <select aria-label="试听场景"><option>潜行</option><option>追逐</option><option>躲藏</option></select>
+        <select aria-label="试听场景"><option>潜行</option><option>追逐</option><option>躲藏</option><option>返程</option></select>
       </div>
       <div id="sliders"></div>
       <div class="actions"><button>恢复默认</button><button>复制到 B</button><button>回游戏</button></div>`

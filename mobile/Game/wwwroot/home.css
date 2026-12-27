@@ -3,9 +3,10 @@
 .home-head span{color:#386560;font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
 .home-room{display:grid;gap:10px}
 .home-room canvas{
-  grid-area:auto;justify-self:center;width:min(100%,max(200px,calc((94dvh - 255px)*1.2)));
+  grid-area:auto;justify-self:center;width:min(100%,max(200px,calc((94dvh - 310px)*1.2)));
   border:0;border-radius:14px;cursor:crosshair
 }
+.home-album{min-width:0}
 .home-prizes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .home-prizes button{font-size:clamp(12px,3.5vw,14px);padding:6px 1px;border-radius:12px}
 .home-prizes small{display:block;font-size:11px;font-weight:500;padding-top:2px}
@@ -15,6 +16,34 @@
   padding:8px 3px;margin-top:8px;min-height:calc(3.3em + 16px)
 }
 .home-note::first-line{color:#ffdb8e}
+.home-stars{margin-top:8px;border-radius:12px;background:#ffe7ae;color:#694321}
+.home-stars summary{
+  display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;
+  padding:6px 14px 6px 12px;list-style:none;touch-action:manipulation;
+  font-size:13px;font-variant-numeric:tabular-nums
+}
+.home-stars summary::-webkit-details-marker{display:none}
+.home-stars summary::after{
+  content:'';width:7px;height:7px;border-right:2px solid;border-bottom:2px solid;
+  transform:translateY(-2px) rotate(45deg)
+}
+.home-stars[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.home-stars summary progress{flex:1;min-width:0;height:9px;accent-color:#307769}
+.home-stars ol{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;
+  margin:0;padding:0 7px;list-style:none;text-align:center;font-size:12px
+}
+.home-stars li{padding:3px 0;border-radius:8px;background:#fff7e4}
+.home-stars li div{font-size:15px;line-height:1.15;letter-spacing:1px;color:#9e571b}
+.home-stars li.perfect{background:#24564f;color:#fff3cf}
+.home-stars li.perfect div{color:#ffd26d}
+.home-stars small{display:block;padding:8px 11px 10px;font-size:12px;font-weight:500;line-height:1.5}
+.home-stars.complete{background:linear-gradient(115deg,#ffda79,#fff0b8 48%,#ffda79)}
+.home-stars strong{
+  margin:auto;border-radius:20px;padding:4px 9px;
+  color:#ffe09a;background:#22574f;font-size:12px
+}
+.home-page .home-stars summary:focus-visible{outline:2px solid #26766a;border-radius:12px}
 .home-page .actions span{color:#48605d;font-size:12px}
 .home-page .actions button{max-width:42%}
 @media(orientation:landscape) and (max-height:540px){
@@ -25,4 +54,9 @@
   .home-room canvas{width:min(100%,max(160px,calc((98dvh - 100px)*1.2)))}
   .home-note,.home-prizes button{font-size:12px}
   #panel.home-page .actions{padding:6px 0}
+}
+@media(max-width:360px),(orientation:landscape) and (max-height:540px){
+  .home-stars ol,.home-stars small{font-size:11px}
+  .home-stars summary{gap:6px;padding-inline:8px 12px}
+  .home-stars strong{padding:4px 6px}
 }

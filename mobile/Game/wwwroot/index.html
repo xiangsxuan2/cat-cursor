@@ -3,18 +3,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" href="data:,"><title>猫猫大劫案 · 午夜厨房</title>
-<link rel="stylesheet" href="./play.css?v=nine1">
-<link rel="stylesheet" href="./home.css?v=nine1">
+<meta name="theme-color" content="#07232c">
+<link rel="stylesheet" href="./play.css?v=moon1">
+<link rel="stylesheet" href="./home.css?v=moon1">
+<link rel="preload" href="./art/kitchen.jpg" as="image">
+<link rel="preload" href="./art/props.png" as="image">
 <main>
-<header><h1>猫猫大劫案</h1><span id="bank"></span><b id="score"></b></header>
+<header>
+  <h1><svg viewBox="0 0 40 36" aria-hidden="true">
+    <path fill="#ffd37d" d="M4 17 5 3Q6 0 15 8Q20 6 25 8Q36 0 36 4L35 17C43 39-4 39 4 17"/>
+    <path fill="#442a20" d="M6 17Q20 12 34 17C36 29 26 25 20 22C14 25 4 29 6 17"/>
+    <g fill="#fef3d4"><ellipse cx="13" cy="19" rx="2" ry="3"/><ellipse cx="27" cy="19" rx="2" ry="3"/></g>
+    <path d="M18 25Q20 23 22 25L20 27Z" fill="#804528"/>
+  </svg>猫猫大劫案</h1>
+  <span id="bank"></span><b id="score"></b>
+</header>
 <aside><select aria-label="选择猫猫"></select><span id="trait"></span></aside>
 <canvas width="720" height="1120" aria-label="午夜厨房"></canvas>
 <div id="tip">加载游戏脚本</div>
 <footer>
-<button id="pause">菜单</button>
-<button id="help">玩法</button>
-<button id="home">家园</button>
-<button id="sound">开启声音</button>
+<button id="pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>菜单</button>
+<button id="help"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3l-1 1v1m0 3h.01"/></svg>玩法</button>
+<button id="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 11 10-8 10 8M5 10v10h5v-5h4v5h5V10"/></svg>家园</button>
+<button id="sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM16 8q4 4 0 8m3-11q6 7 0 14"/></svg><span>开启声音</span></button>
 <button id="mix" hidden>调音</button>
 </footer>
 </main>
@@ -22,7 +33,7 @@
 <script type="module">
 const tip = document.querySelector('#tip')
 try {
-  const {start} = await import('./play.js?v=nine1')
+  const {start} = await import('./play.js?v=moon1')
   await start()
 } catch (error) {
   console.error(error)

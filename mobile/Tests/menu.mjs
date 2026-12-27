@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {campaign,breeds} from '../Game/wwwroot/run.js'
+import {campaign,breeds,detour} from '../Game/wwwroot/run.js'
 import {laserAim} from '../Game/wwwroot/laser.js'
 
 const frame={house:{room:0,count:2},props:[{art:0,x:149,y:297,r:12},{art:7,x:248,y:261,r:13}]}
@@ -12,6 +12,19 @@ assert.deepEqual(laserAim(19,385,true,frame),{x:23,y:385})
 assert.deepEqual(laserAim(191,506,true,frame),{x:151,y:468.2})
 assert.deepEqual(laserAim(136,427,false,frame),{x:136,y:427})
 assert.deepEqual(laserAim(149,297,true,{}),{x:109,y:239})
+frame.house.target=0
+assert.deepEqual(laserAim(132,320,true,frame),{x:149,y:297})
+assert.deepEqual(laserAim(132,320,false,frame),{x:132,y:320})
+for(const [art,x,y] of [[7,248,261],[8,78,270],[9,65,210]]){
+  const props=[{art,x,y,r:13}]
+  assert.deepEqual(laserAim(x,y+25,true,{house:frame.house,props}),{x,y})
+}
+const classic={house:null,props:[{art:0,x:82,y:411,r:12}]}
+assert.deepEqual(laserAim(82,411,true,classic),{x:82,y:411})
+assert.deepEqual(laserAim(82,439,true,classic),{x:82,y:411})
+assert.deepEqual(laserAim(180,500,true,classic),{x:180,y:496})
+classic.props[0].taken=true
+assert.deepEqual(laserAim(82,439,true,classic),{x:42,y:381})
 
 const saved=new Map()
 Object.defineProperty(globalThis,'localStorage',{value:{getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)}})
@@ -134,6 +147,8 @@ function complete(end){
     if(i===end)break
     if(i%3===0)click('继续冒险')
     assert.equal(panel.buttons.length,3)
+    if(i===1)assert.ok(panel.buttons.every(b=>b.buttons[0].textContent.endsWith('1/2')))
+    if(i===2)assert.ok(panel.buttons.some(b=>b['data-pair']==='true' && b.buttons[0].textContent.includes('选后激活')))
     panel.buttons[0].onclick()
     assert.equal(calls.pop()[1],i+1)
   }
@@ -147,6 +162,9 @@ assert.match(panel.innerHTML,/已解锁随机冒险/)
 click('新一轮')
 select('随机冒险')
 assert.ok(adventure.trip.seed>0)
+assert.ok(detour({stage:2,seed:0}).includes('下方'))
+assert.ok(detour({stage:3,seed:0}).includes('右墙'))
+assert.equal(detour({stage:3,seed:39}),'')
 const seed=adventure.trip.seed
 for(let i=8;i>=0;i--){
   adventure.update({...home,state:3,lost:0})

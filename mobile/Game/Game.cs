@@ -129,7 +129,9 @@ sealed class Kitchen
             {
                 bool hadPrize=house?.Acquired==true;
                 bool collect=intent.Collecting && (house==null || aim.HasValue);
-                bool started=swipe.Tick(dt,cat.Position,props,stats.Reach,collect);
+                bool passing=!collect && aim.HasValue && house?.QuickPaw==true && cat.Velocity.LengthSquared()>=16*16;
+                swipe.Exclude=passing ? house?.Prize : null;
+                bool started=swipe.Tick(dt,cat.Position,props,stats.Reach,collect || passing);
                 if (!hadPrize && house?.Acquired==true) house.Looted();
                 if (house?.Cross(cat,target)==true)
                 {

@@ -57,10 +57,10 @@ const canvas={
   getContext:()=>context,setPointerCapture:noop,
   getBoundingClientRect:()=>({left:0,top:0,width:360,height:300})
 }
-const note={},back={},buttons=Array.from({length:3},()=>({setAttribute:noop}))
+const note={},book={},back={},buttons=Array.from({length:3},()=>({setAttribute:noop}))
 const panel={
   classList:{add:noop,remove:noop},
-  querySelector:s=>({'canvas':canvas,'.home-note':note,'.actions button':back}[s]),
+  querySelector:s=>({'canvas':canvas,'.home-note':note,'.home-stars':book,'.actions button':back}[s]),
   querySelectorAll:()=>buttons,showModal(){this.open=true},close(){this.open=false}
 }
 globalThis.document={getElementById:()=>panel}
@@ -153,13 +153,71 @@ assert.equal(tabA.saved,true)
 assert.equal(createHome(breeds).total,9150)
 assert.deepEqual(JSON.parse(raw).shelf.map(item=>item.count),[6,1,1])
 console.log('PASS: stale tabs, pending read/write failures and exact-once recovery')
+
+// The old total alone cannot tell us which stages earned stars.
+const oldSave=JSON.parse(raw)
+delete oldSave.ratings
+raw=JSON.stringify(oldSave)
+const journal=createHome(breeds)
+open(journal)
+assert.match(panel.innerHTML,/集星册[\s\S]*★ 0 \/ 27/)
+assert.equal(panel.innerHTML.match(/暂无记录/g).length,9)
+assert.equal(journal.total,9150)
+assert.equal(journal.cleared,true)
+book.open=true
+panel.scrollHeight=720
+book.ontoggle()
+assert.equal(panel.scrollTop,720)
+back.onclick()
+for(const ratings of [null,3,'123',[1,2],[0,3,3],[1,1,4],[1.5,1.5,3],['1',2,3],[1,,3],[1,1,1]]){
+  assert.throws(()=>journal.bank({...first,ratings}),RangeError)
+}
+assert.equal(raw,JSON.stringify(oldSave))
+assert.equal(journal.total,9150)
+const stale=createHome(breeds)
+assert.match(journal.bank({...first,ratings:[1,3,2]}),/集星册 \+6 星/)
+assert.match(stale.bank({...first,ratings:[3,1,2]}),/集星册 \+2 星/)
+assert.deepEqual(JSON.parse(raw).ratings,[3,3,2,0,0,0,0,0,0])
+assert.doesNotMatch(journal.bank({...first,ratings:[2,2,2]}),/集星册/)
+assert.deepEqual(JSON.parse(raw).ratings,[3,3,2,0,0,0,0,0,0])
+blocked=true
+const ratings=[1,2,3]
+journal.bank({...first,ratings})
+ratings[2]=1
+blocked=false
+stale.bank({...first,stages:6,stars:9,ratings:[1,1,1,2,2,2]})
+readBlocked=true
+journal.bank({...first,stars:3,ratings:[1,1,1]})
+readBlocked=false
+journal.bank(first)
+assert.deepEqual(JSON.parse(raw).ratings,[3,3,3,2,2,2,0,0,0])
+assert.equal(journal.total,9150+7*450)
+const perfect={...final,stars:27,ratings:Array(9).fill(3)}
+assert.match(journal.bank(perfect),/九关满星/)
+assert.doesNotMatch(journal.bank(perfect),/九关满星/)
+open(createHome(breeds))
+assert.match(panel.innerHTML,/九关满星[\s\S]*★ 27 \/ 27/)
+assert.equal(panel.innerHTML.match(/★★★/g).length,9)
+back.onclick()
+const damaged=JSON.parse(raw)
+damaged.ratings[0]='<bad>'
+raw=JSON.stringify(damaged)
+const repaired=createHome(breeds)
+assert.equal(repaired.total,damaged.total)
+open(repaired)
+assert.match(panel.innerHTML,/★ 24 \/ 27/)
+assert.doesNotMatch(panel.innerHTML,/<bad>/)
+back.onclick()
+console.log('PASS: per-room best stars, old saves, stale tabs, retries, validation and completion seal')
+
 Object.defineProperty(globalThis,'localStorage',{get(){throw new Error('storage disabled')}})
 const offline=createHome(breeds)
-offline.bank(final)
+offline.bank(perfect)
 assert.equal(offline.saved,false)
 assert.equal(offline.total,6900)
 assert.equal(offline.cleared,true)
 open(offline)
 assert.match(panel.innerHTML,/无法存档/)
+assert.match(panel.innerHTML,/九关满星/)
 back.onclick()
 console.log('PASS: direct finish, corrupt data, quota recovery and disabled storage')

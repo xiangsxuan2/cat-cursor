@@ -20,6 +20,18 @@ export const perks=[
   {name:'纸箱幻影',description:'离开纸箱后隐身 2 秒'}
 ]
 
+// Card ids match the perk bits in House. A third card still grants its
+// normal ability, but each bonus is awarded only once.
+export const sets=[
+  {name:'顺爪',cards:[0,1,3],bonus:'路过就能拿零食，目标仍需停下'},
+  {name:'月影',cards:[2,8,10],bonus:'首次进入新房自动熄灯 2.5 秒'},
+  {name:'寻宝',cards:[4,9,11],bonus:'每间房首次藏进纸箱多得 150 金币'},
+  {name:'消音',cards:[5,6,7],bonus:'冲刺和偷目标金罐都不会发声'}
+]
+export function collected(set,mask){
+  return set.cards.filter(id=>mask & (1<<id)).length
+}
+
 export class Journey {
   constructor(breed,seed=0){
     this.breed=breed
@@ -28,6 +40,7 @@ export class Journey {
     this.lives=9
     this.amount=0
     this.stars=0
+    this.ratings=[]
     this.reward=0
     this.stageStars=0
     this.mask=0
@@ -46,6 +59,7 @@ export class Journey {
       this.phase='failed'
       this.amount=0
       this.stars=0
+      this.ratings=[]
       this.mask=0
     }
     return true
@@ -63,6 +77,7 @@ export class Journey {
     this.amount+=reward
     this.stageStars=1+(chases===0?1:0)+(all?1:0)
     this.stars+=this.stageStars
+    this.ratings.push(this.stageStars)
     if(this.stage===places.length)this.phase='finished'
     else if(this.stage%3===0)this.phase='checkpoint'
     else this.#draft()
@@ -75,10 +90,20 @@ export class Journey {
   }
   #draft(){
     this.phase='draft'
-    const pool=perks.map((_,id)=>id).filter(id=>!(this.mask & (1<<id)))
-    for(let i=0;i<3;i++){
-      const index=Math.floor(Math.random()*pool.length)
-      this.offers.push(pool.splice(index,1)[0])
+    // Give players a chance to complete an existing pair, then offer as
+    // many different paths as possible before repeating any one family.
+    const pick=list=>list[Math.floor(Math.random()*list.length)]
+    const available=sets.map(set=>set.cards.filter(id=>!(this.mask & (1<<id))))
+    const used=new Set()
+    while(this.offers.length<3){
+      let choices=available.filter(group=>group.length && !used.has(group))
+      if(!choices.length){used.clear();continue}
+      const pairs=choices.filter(group=>group.length===2)
+      const group=pick(!this.offers.length && pairs.length?pairs:choices)
+      const id=pick(group)
+      this.offers.push(id)
+      group.splice(group.indexOf(id),1)
+      used.add(group)
     }
   }
   choose(id){
@@ -94,6 +119,6 @@ export class Journey {
   bank(){
     if(this.phase!=='checkpoint' && this.phase!=='finished')return null
     this.phase='banked'
-    return {stages:this.stage,amount:this.amount,breed:this.breed,lives:this.lives,stars:this.stars}
+    return {stages:this.stage,amount:this.amount,breed:this.breed,lives:this.lives,stars:this.stars,ratings:[...this.ratings]}
   }
 }

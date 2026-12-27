@@ -1,5 +1,5 @@
-import {createHome} from './home.js?v=nine1'
-import {Journey,perks,places} from './journey.js?v=nine1'
+import {createHome} from './home.js?v=moon1'
+import {Journey,perks,places,sets,collected} from './journey.js?v=moon1'
 
 export const breeds=[
   ['大橘','负重减速少 35%','#cd692a'],
@@ -34,6 +34,19 @@ const modes=[
 ]
 const difficulties=['标准','轻松','困难']
 const $=id=>document.getElementById(id)
+function display(id,text){
+  const el=$(id)
+  if(el.textContent!==text)el.textContent=text
+}
+
+// Specific directions only apply to the authored layouts. The alternate
+// adventure can mirror both the patrol and the furniture.
+export function detour(trip){
+  if(trip.seed)return ''
+  if(trip.stage===2)return '沿内室下边走到鱼的正下方，再向上拿鱼'
+  if(trip.stage===3)return '在内室关灯，沿右墙绕过纸箱，再去拿金罐'
+  return ''
+}
 
 function report(d,ready){
   const food=d.house?.taken ?? d.props.filter(b=>b.taken).length
@@ -68,13 +81,28 @@ export function campaign(Game,picker,release,initialMode=7){
   function show(title,desc,buttons,cancel,details='',style=''){
     release()
     panel.innerHTML='<h2>'+title+'</h2>'+details+'<p>'+desc+'</p><div class="actions '+style+'"></div>'
-    for(const [text,act,sub] of buttons){
+    for(const [text,act,sub,set] of buttons){
       const button=document.createElement('button')
       button.textContent=text
+      if(set){
+        const count=collected(set,trip.mask)
+        const tag=document.createElement('span')
+        tag.className='set-tag'
+        tag.textContent=set.name+' · '+['1/2','选后激活','已激活'][count]
+        button.append(tag)
+        button.setAttribute('data-set',sets.indexOf(set))
+        if(count===1)button.setAttribute('data-pair','true')
+      }
       if(sub){
         const note=document.createElement('small')
         note.textContent=sub
         button.append(note)
+      }
+      if(set && collected(set,trip.mask)<2){
+        const bonus=document.createElement('small')
+        bonus.className='bonus'
+        bonus.textContent=(collected(set,trip.mask)?'额外获得':'凑齐两项')+' · '+set.bonus
+        button.append(bonus)
       }
       button.onclick=()=>{close();act()}
       panel.querySelector('.actions').append(button)
@@ -85,6 +113,7 @@ export function campaign(Game,picker,release,initialMode=7){
   }
   function begin(){
     release()
+    $('bank').setAttribute('data-lives',!!trip)
     picker.disabled=!!trip && (trip.stage>1 || trip.lives<9)
     $('trait').textContent=trip?talents[trip.breed]:breeds[picker.selectedIndex][1]
     objective=''
@@ -154,8 +183,11 @@ export function campaign(Game,picker,release,initialMode=7){
   }
   function abilities(){
     if(!trip)return ''
-    const owned=perks.filter((p,i)=>trip.mask & (1<<i))
-    return '<ul class="abilities">'+owned.map(p=>'<li><strong>'+p.name+'</strong> · '+p.description+'</li>').join('')+'</ul>'
+    return sets.filter(s=>collected(s,trip.mask)).map(s=>{
+      const count=collected(s,trip.mask)
+      return '<h3>'+s.name+' · '+(count>1?'已激活':'1/2')+'　'+s.bonus+'</h3><ul class="abilities">'+
+        s.cards.filter(id=>trip.mask & (1<<id)).map(id=>'<li><strong>'+perks[id].name+'</strong> · '+perks[id].description+'</li>').join('')+'</ul>'
+    }).join('')
   }
   $('home').onclick=()=>home.open(release)
   $('pause').onclick=()=>{
@@ -168,7 +200,8 @@ export function campaign(Game,picker,release,initialMode=7){
     '拖动红点带猫走。拉远会冲刺，脚步声会惊动身边的主人。松手进入 10% 慢动作，最后一命降到 5%。<br><br>'+
     '把红点停在标有「目标」的食物上，得手后带回第一间的猫窝。沿两侧箭头换房，过门后移动红点继续。零食可先回窝卸货。<br><br>'+
     '避开扇形视野。纸箱旁松手藏身，时间恢复正常。红点停在机关上可以远程操作，猫在原地等。铃铛引来本室和相邻房间的主人，开关让全屋熄灯，扫地机向右撞杯。<br><br>'+
-    '带回目标、全程未被发现、搬空所有食物各一星。被抓扣一命重试。第 3、6 关可收手，第 9 关自动撤离并解锁随机冒险。耗尽九命或刷新页面将丢失本轮收益，家园保留。',
+    '过关选能力。同组任意两项会自动激活额外效果，在菜单中查看。带回目标、全程未被发现、搬空所有食物各一星。安全撤离后家园记录每关最佳星数。<br><br>'+
+    '被抓扣一命重试。第 3、6 关可收手，第 9 关自动撤离并解锁随机冒险。耗尽九命或刷新页面将丢失本轮收益，家园保留。',
     [['继续',()=>{}]],true):show('午夜厨房',
     modes[mode][0]+' · '+difficulties[difficulty]+'<br>'+modes[mode][1]+'<br><br>按住拖动激光红点，猫咪会追着光跑。松手停下。把光点停在食物上，或靠近后松手拾取。<br><br>避开扇形视野，绕到家具背后甩开主人。纸箱旁松手藏身，再亮起光点就会出来。碰碎杯子或碰到凳子会引来附近的主人。<br><br>拿得越多跑得越慢。回窝可卸货再偷，达到目标后可撤离。失手会丢失本关收益。<br><br>甩开所有主人半秒或逃回窝，算戏耍一次。整关没被看见就能在撤离时获得「从未被发现的传说」。', [['继续',()=>{}]],true)
   function reset(){
@@ -191,14 +224,15 @@ export function campaign(Game,picker,release,initialMode=7){
       [['新一轮',()=>{}],['看看家园',()=>home.open(release)]],true)
   }
   function draft(summary){
-    show('选一项能力',summary+'<br>下关 · '+places[trip.stage],
-      trip.offers.map(id=>[perks[id].name,()=>{if(trip.choose(id))begin()},perks[id].description]),
+    show('选一项能力',summary+'<br>下关 · '+places[trip.stage]+'　同组两项激活组合',
+      trip.offers.map(id=>[perks[id].name,()=>{if(trip.choose(id))begin()},perks[id].description,
+        sets.find(s=>s.cards.includes(id))]),
       false,'','draft')
   }
   function adventure(d){
-    picker.disabled=d.state!==0 || trip.stage>1 || trip.lives<9
-    $('bank').textContent=trip.lives===1?'最后一命':'剩 '+trip.lives+' 命'
-    $('score').textContent='本轮 '+trip.amount
+    if(d.state && !picker.disabled)picker.disabled=true
+    display('bank',trip.lives===1?'最后一命':'剩 '+trip.lives+' 命')
+    display('score','本轮 '+trip.amount)
     if(trip.phase!=='playing')return
     if(d.state===3){
       const loss=trip.amount
@@ -208,7 +242,8 @@ export function campaign(Game,picker,release,initialMode=7){
           [['重新出发',restart]],false,report(d,false))
       }else{
         show('被抓住了 · 剩 '+trip.lives+' 命',
-          '保留本轮 '+trip.amount+' 金币和已选能力，原图重试。'+(trip.lives===1?'最后一命，松手更慢，通关奖励增加 50%。':''),
+          '保留本轮 '+trip.amount+' 金币和已选能力，原图重试。'+(trip.lives===1?'最后一命，松手更慢，通关奖励增加 50%。':'')+
+          (detour(trip)?'<br>试试看 · '+detour(trip)+'，沿原路返回。':''),
           [['再试一次',()=>{trip.retry();begin()}]],false,report(d,false))
       }
     }
@@ -230,9 +265,9 @@ export function campaign(Game,picker,release,initialMode=7){
     get paused(){return panel.open},
     update(d){
       if(trip)return adventure(d)
-      picker.disabled=d.state!==0
-      $('score').textContent='本关 '+(d.value+d.deposit)
-      $('bank').textContent=(mode===6?'最佳 ':'已存 ')+total
+      if(d.state && !picker.disabled)picker.disabled=true
+      display('score','本关 '+(d.value+d.deposit))
+      display('bank',(mode===6?'最佳 ':'已存 ')+total)
       const target=mode===1?'剩余 '+Math.ceil(Game.Seconds())+' 秒':quota?'目标 '+quota+' 金币':
         mode===2?'搬空厨房':mode===3?'不能被看见':mode===4?'带回黄金罐头':'带一件回窝'
       objective=mode||difficulty?modes[mode][0]+' · '+difficulties[difficulty]+' · '+target:''

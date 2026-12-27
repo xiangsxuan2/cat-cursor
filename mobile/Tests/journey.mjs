@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
-import {Journey,perks,places} from '../Game/wwwroot/journey.js'
+import {Journey,perks,places,sets,collected} from '../Game/wwwroot/journey.js'
 
 assert.equal(places.length,9)
 assert.equal(perks.length,12)
 assert.equal(new Set(perks.map(p=>p.name)).size,perks.length)
+assert.deepEqual(sets.flatMap(s=>s.cards).sort((a,b)=>a-b),perks.map((_,i)=>i))
 assert.ok(perks.every(p=>p.description))
 const run=new Journey(0)
 assert.equal(run.seed,0)
@@ -44,6 +45,7 @@ assert.equal(run.phase,'failed')
 assert.equal(run.lives,0)
 assert.equal(run.amount,0)
 assert.equal(run.stars,0)
+assert.deepEqual(run.ratings,[])
 assert.equal(run.mask,0)
 assert.equal(run.bank(),null)
 assert.equal(run.retry(),false)
@@ -52,6 +54,7 @@ assert.equal(run.win(100,0,true),false)
 
 for(const end of [3,6,9]){
   const trip=new Journey(7,124)
+  const ratings=[]
   let amount=0, stars=0, mask=0
   for(let stage=1;stage<=end;stage++){
     assert.equal(trip.stage,stage)
@@ -65,6 +68,7 @@ for(const end of [3,6,9]){
     const reward=[100,120,150,200,300,500,800,1200,2000][stage-1]
     amount+=reward
     stars+=1+Number(!chases)+Number(all)
+    ratings.push(1+Number(!chases)+Number(all))
     assert.equal(trip.reward,reward)
     assert.equal(trip.win(100,chases,all),false)
     assert.equal(trip.lose(),false)
@@ -81,6 +85,11 @@ for(const end of [3,6,9]){
     assert.equal(trip.bank(),null)
     assert.equal(trip.offers.length,3)
     assert.equal(new Set(trip.offers).size,3)
+    const offered=new Set(trip.offers.map(id=>sets.find(s=>s.cards.includes(id))))
+    const remaining=sets.filter(s=>collected(s,mask)<3)
+    assert.equal(offered.size,Math.min(3,remaining.length))
+    if(remaining.some(s=>collected(s,mask)===1))
+      assert.ok([...offered].some(s=>collected(s,mask)===1))
     for(const id of trip.offers){
       assert.ok(Number.isInteger(id) && perks[id])
       assert.equal(mask & (1<<id),0)
@@ -93,7 +102,7 @@ for(const end of [3,6,9]){
     assert.equal(trip.mask,mask)
     assert.equal(trip.choose(selected),false)
   }
-  assert.deepEqual(trip.bank(),{stages:end,amount,breed:7,lives:9,stars})
+  assert.deepEqual(trip.bank(),{stages:end,amount,breed:7,lives:9,stars,ratings})
   assert.equal(trip.phase,'banked')
   assert.equal(trip.bank(),null)
   assert.equal(trip.continueRun(),false)

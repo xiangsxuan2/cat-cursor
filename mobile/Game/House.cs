@@ -6,7 +6,8 @@ sealed class Room((List<Body> Props, List<Owner> Owners) layout)
     public readonly List<Body> Props=layout.Props;
     public readonly List<Owner> Owners=layout.Owners;
     public readonly Hearing Hearing=new();
-    public bool Escaped, Charmed, CacheFound;
+    public bool Escaped, Charmed, Visited;
+    public int Cache;
 }
 
 // Same order as the cat picker. Adventure talents add new interactions on top
@@ -18,7 +19,9 @@ enum Breed { Orange, Black, Tabby, Cow, Ragdoll, Calico, Munchkin, Siamese }
 sealed class House
 {
     readonly Room[] rooms;
-    readonly Body prize;
+    public readonly Body Prize;
+    public readonly bool QuickPaw;
+    readonly bool moonlight,treasure,silent;
     readonly int mask;
     readonly float slow;
     Point2? doorwayAim;
@@ -32,7 +35,7 @@ sealed class House
     public Room Current => rooms[Index];
     public float Scale { get; private set; }=1;
     public bool Invisible => ghost>0 || (Breed==Breed.Black && dark>0);
-    public bool Acquired => prize.Taken;
+    public bool Acquired => Prize.Taken;
     public bool More => rooms.Any(room=>room.Props.Exists(p=>p.Active && p.Spec.Value>0));
     public float Sight(float normal) => dark>0 ? normal*.42f : normal;
     bool Has(int bit) => (mask & (1<<bit))!=0;
@@ -40,10 +43,18 @@ sealed class House
     public House(int stage,Difficulty difficulty,int seed,int mask,int lives)
     {
         this.mask=mask;
+        // Same families as journey.js. A third card keeps its own effect
+        // without triggering the family bonus a second time.
+        bool Pair(int a,int b,int c) => Has(a) ? Has(b) || Has(c) : Has(b) && Has(c);
+        QuickPaw=Pair(0,1,3);
+        moonlight=Pair(2,8,10);
+        treasure=Pair(4,9,11);
+        silent=Pair(5,6,7);
         slow=(lives==1 ? .05f : .1f)*(Has(6) ? .5f : 1);
         rooms=Enumerable.Range(0,AdventureMaps.Count(stage))
             .Select(i=>new Room(AdventureMaps.Create(stage,i,seed,difficulty))).ToArray();
-        prize=rooms[^1].Props.Single(b=>b.Spec.Art==AdventureMaps.Target(stage));
+        rooms[0].Visited=true;
+        Prize=rooms[^1].Props.Single(b=>b.Spec.Art==AdventureMaps.Target(stage));
     }
 
     public void Prepare(Breed breed)
@@ -81,7 +92,7 @@ sealed class House
 
     public void Sprint(Point2 position,float volume)
     {
-        if (footstep>0) return;
+        if (silent || footstep>0) return;
         footstep=.42f;
         float range=90*volume;
         foreach(var owner in Current.Owners)
@@ -94,8 +105,8 @@ sealed class House
 
     public void Hide(Run run)
     {
-        if (Breed==Breed.Calico && !Current.CacheFound)
-            Current.CacheFound=run.TryTake(100,0);
+        int coins=(treasure ? 150 : 0)+(Breed==Breed.Calico ? 100 : 0);
+        if (Current.Cache==0 && coins>0 && run.TryTake(coins,0)) Current.Cache=coins;
     }
 
     public bool Charm()
@@ -127,7 +138,7 @@ sealed class House
                 item.Cooldown=Math.Max(0,item.Cooldown-dt);
             }
         }
-        if (alarmPending) rooms[^1].Hearing.Emit(new(prize.Position,300));
+        if (alarmPending) rooms[^1].Hearing.Emit(new(Prize.Position,300));
         alarmPending=false;
         Focus(dt,ref target);
         return dt;
@@ -217,6 +228,8 @@ sealed class House
             cat.Position.X<=41 && light.X<=42 ? -1 : 0;
         if (step==0 || Index+step<0 || Index+step>=rooms.Length) return false;
         Index+=step;
+        if (moonlight && !Current.Visited) Blackout(2.5f);
+        Current.Visited=true;
         cat.Position=new(step>0?45:315,385);
         cat.Velocity=Point2.Zero;
         doorwayAim=light;
@@ -229,7 +242,7 @@ sealed class House
     {
         if (Has(10)) Blackout(5);
         // The golden tin clatters when lifted. The noise is a real distraction.
-        if (prize.Spec.Art==Art.Gold) alarmPending=true;
+        if (!silent && Prize.Spec.Art==Art.Gold) alarmPending=true;
     }
     public void Unhide()
     {
@@ -253,7 +266,7 @@ sealed class House
                 if (b.Broken && b.Spec.Art==Art.Cup) broken++;
             }
         // Negative count distinguishes this extension from a classic frame.
-        data.AddRange([-1,Index,rooms.Length,(int)prize.Spec.Art,Acquired?1:0,
-            Scale,dark,Invisible?1:0,taken,broken,doorwayAim.HasValue?1:0,Current.CacheFound?1:0]);
+        data.AddRange([-1,Index,rooms.Length,(int)Prize.Spec.Art,Acquired?1:0,
+            Scale,dark,Invisible?1:0,taken,broken,doorwayAim.HasValue?1:0,Current.Cache]);
     }
 }

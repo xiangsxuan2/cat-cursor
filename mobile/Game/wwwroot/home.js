@@ -1,7 +1,30 @@
+import {places} from './journey.js?v=moon1'
+
 const key='kitchen.home.v1'
 const prizes=['绒布沙发','水族箱','皇家皇冠']
 const validNumber=x=>Number.isSafeInteger(x)&&x>=0
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(n,hi))
+const maxStars=places.length*3
+const starCount=ratings=>ratings.reduce((total,n)=>total+n,0)
+
+function starBook(ratings){
+  const count=starCount(ratings)
+  const complete=count===maxStars
+  return `
+    <details class="home-stars${complete?' complete':''}">
+      <summary>
+        <span>集星册</span>
+        ${complete?'<strong>✦ 九关满星 ✦</strong>':`<progress value="${count}" max="${maxStars}" aria-hidden="true"></progress>`}
+        <span>★ ${count} / ${maxStars}</span>
+      </summary>
+      <ol>${ratings.map((n,i)=>`
+        <li class="${n===3?'perfect':''}" aria-label="第 ${i+1} 关 ${places[i]}，${n?n+' 星':'暂无记录'}">
+          <span>${i+1} ${places[i]}</span>
+          <div aria-hidden="true">${'★'.repeat(n)}${'☆'.repeat(3-n)}</div>
+        </li>`).join('')}</ol>
+      <small>带回目标、全程没被发现、搬空食物各得一星。安全撤离时，记录每关单次最高星数。</small>
+    </details>`
+}
 
 export function createHome(breeds){
   const validCat=id=>validNumber(id)&&id<breeds.length
@@ -16,7 +39,7 @@ export function createHome(breeds){
       &&h.shelf.every((item,i)=>validNumber(item?.count)&&item.count>0
         &&[item.first,item.best].every(run=>validRun(run)&&run.stages>i*3))
   }
-  let house={total:0,cats:[0],shelf:[]}
+  let house={total:0,cats:[0],shelf:[],ratings:places.map(()=>0)}
   const pending=[]
   let saved=refresh()
   // Another tab may have banked since this page opened. Replay only our
@@ -27,6 +50,9 @@ export function createHome(breeds){
     try{data=JSON.parse(raw)}catch{} // replace corrupt data on the next save
     if(validHouse(data)){
       house=data
+      // Older saves only contain run totals. Leave unrecorded rooms blank.
+      const scores=Array.isArray(data.ratings)&&data.ratings.length===places.length?data.ratings:[]
+      house.ratings=places.map((_,i)=>validNumber(scores[i])&&scores[i]<=3?scores[i]:0)
       for(const run of pending)collect(run)
     }
     return true
@@ -34,7 +60,7 @@ export function createHome(breeds){
 
   // Only a successful cash-out enters the permanent collection. Keep two
   // memories per object, so the save stays small even after many adventures.
-  function collect(run){
+  function collect({ratings,...run}){
     const {stages,amount,breed}=run
     const rewards=[]
     house.total=Math.min(Number.MAX_SAFE_INTEGER,house.total+amount)
@@ -53,12 +79,24 @@ export function createHome(breeds){
       house.cats.push(id)
       rewards.push(breeds[id][0]+'入住')
     }
+    if(ratings){
+      const before=starCount(house.ratings)
+      ratings.forEach((n,i)=>house.ratings[i]=Math.max(house.ratings[i],n))
+      const after=starCount(house.ratings)
+      if(after>before)rewards.push(after===maxStars?'★ 九关满星':'集星册 +'+(after-before)+' 星')
+    }
     return rewards.join(' · ')||'已把这次冒险记进家园'
   }
 
-  function bank({stages,amount,breed,lives,stars}){
+  function bank({stages,amount,breed,lives,stars,ratings}){
     const run={stages,amount,breed,lives,stars}
     if(!validRun(run))throw new RangeError('无效的撤离记录')
+    if(ratings!==undefined){
+      if(!Array.isArray(ratings)||ratings.length!==stages)throw new RangeError('无效的关卡星数')
+      run.ratings=[...ratings]
+      if(!run.ratings.every(n=>Number.isInteger(n)&&n>=1&&n<=3)||starCount(run.ratings)!==stars)
+        throw new RangeError('无效的关卡星数')
+    }
     const readable=refresh()
     const summary=collect(run)
     pending.push(run)
@@ -86,11 +124,16 @@ export function createHome(breeds){
             '<button>'+name+'<small>'+(house.shelf[i]?'带回 '+house.shelf[i].count+' 次':'第 '+3*(i+1)+' 关')+'</small></button>'
           ).join('')}</div>
           <div class="home-note" role="status"></div>
+          ${starBook(house.ratings)}
         </div>
       </div>
       <div class="actions"><span>${saved?'家园保存在此浏览器':'无法存档，仅本页有效'}</span><button>返回</button></div>`
     const canvas=panel.querySelector('canvas')
     const note=panel.querySelector('.home-note')
+    const book=panel.querySelector('.home-stars')
+    book.ontoggle=()=>{
+      if(book.open && panel.open)panel.scrollTop=panel.scrollHeight
+    }
     const buttons=panel.querySelectorAll('.home-prizes button')
     function show(text,selected=-1){
       buttons.forEach((b,i)=>b.setAttribute('aria-pressed',selected===i))

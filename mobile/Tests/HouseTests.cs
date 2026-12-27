@@ -188,6 +188,138 @@ public static class HouseTests
         Check(singer.Current.Hearing.Origin==near,"sprinting within earshot makes noise");
     }
 
+    // For each family exercise no card, all three singles, each pair and all three cards.
+    static IEnumerable<(int Mask,bool Active)> Combinations(int a,int b,int c)
+    {
+        for(int i=0;i<8;i++)
+        {
+            int mask=((i&1)<<a)|(((i>>1)&1)<<b)|(((i>>2)&1)<<c);
+            yield return (mask,i is 3 or 5 or 6 or 7);
+        }
+    }
+
+    static void QuickPaw()
+    {
+        foreach(var (mask,active) in Combinations(0,1,3))
+        {
+            var house=new House(1,Difficulty.Normal,0,mask,9);
+            var game=new Kitchen(0,1,house:house,mask:mask);
+            house.Current.Owners.Clear();
+            var snack=Find(house,Salmon);
+            snack.Position=new(180,395);
+            house.Prize.Position=new(180,250);
+            Play(game,new(180,95),150);
+            Check(snack.Taken==active && !house.Acquired,"run past snack and target "+mask);
+            // Cross it again with no previous snack cooldown masking the result.
+            Play(game,new(180,340),100);
+            Check(!house.Acquired,"moving swipe skips the target "+mask);
+            Play(game,house.Prize.Position,100);
+            Check(house.Acquired,"aimed prize remains collectible "+mask);
+        }
+
+        const int pair=(1<<0)|(1<<1);
+        var cooldown=new House(1,Difficulty.Normal,0,pair,9);
+        var sprint=new Kitchen(0,1,house:cooldown,mask:pair);
+        var first=Find(cooldown,Salmon);
+        first.Position=new(180,398);
+        var second=new Body(Levels.Lookup(Salmon),new(180,344));
+        cooldown.Current.Props.Add(second);
+        Play(sprint,new(180,165),20);
+        Check(!first.Taken && sprint.Frame()[20]>0,"moving paw waits for contact");
+        Play(sprint,new(180,165),60);
+        Check(first.Taken && !second.Taken,"moving paw cannot bypass cooldown");
+
+        // Run past a snack that is in reach but just behind cover.
+        var covered=new House(1,Difficulty.Normal,0,pair,9);
+        var path=new Kitchen(0,1,house:covered,mask:pair);
+        var food=Find(covered,Salmon);
+        food.Position=new(219,380);
+        covered.Current.Props.Add(new(new(Stool,6,Cover:true),new(204,380)));
+        Play(path,new(180,300),100);
+        Check(!food.Taken,"moving swipe respects cover");
+        food.Position=new(195,300);
+        Play(path,null,200);
+        Check(!food.Taken,"release does not start a swipe");
+        var box=Find(covered,Box);
+        food.Position=box.Position-new Point2(36,0);
+        Play(path,box.Position,100);
+        Check(!food.Taken && covered.Scale==1,"aiming at shelter does not start a swipe");
+        Play(path,null,100);
+        Check(!food.Taken && covered.Scale==1,"no new swipes while hiding");
+    }
+
+    static void FirstVisits()
+    {
+        foreach(var (mask,active) in Combinations(2,8,10))
+        {
+            var house=new House(4,Difficulty.Normal,0,mask,9);
+            var cat=new Movement();
+            void Enter(Point2 door,bool fresh)
+            {
+                cat.Position=door;
+                Check(house.Cross(cat,door),"enter room");
+                bool dark=fresh && active;
+                Check(house.Sight(100)==(dark ? 42 : 100),"first visit only "+mask);
+                if (!dark) return;
+                Point2? aim=FloorPlan.Nest;
+                house.Advance((mask&(1<<8))!=0 ? 4.99f : 2.49f,ref aim,false);
+                Check(house.Sight(100)==42,"long night stacks with first visit "+mask);
+                house.Advance(.02f,ref aim,false);
+                Check(house.Sight(100)==100,"first visit expires "+mask);
+            }
+            Check(house.Sight(100)==100,"starting room remains lit");
+            Enter(Right,true);
+            Enter(Left,false);
+            Enter(Right,false);
+            Enter(Right,true);
+        }
+
+        foreach(var (mask,active) in Combinations(4,9,11))
+        foreach(var breed in new[]{Breed.Orange,Breed.Calico})
+        {
+            var house=new House(2,Difficulty.Normal,0,mask,9);
+            house.Prepare(breed);
+            var run=new Run();
+            int coins=(active ? 150 : 0)+(breed==Breed.Calico ? 100 : 0);
+            house.Hide(run);
+            Check(house.Current.Cache==0,"cannot claim before starting");
+            run.Start();
+            house.Hide(run);
+            house.Hide(run);
+            List<double> data=[];
+            house.Write(data);
+            Check(data[8]==0 && data[11]==coins && run.Bag.Value==coins && run.Bag.Weight==0,
+                "cache is weightless currency, counted once "+mask);
+            Check(house.Cross(new(){Position=Right},Right),"visit another cache");
+            house.Hide(run);
+            Check(house.Cross(new(){Position=Left},Left),"revisit cache");
+            house.Hide(run);
+            Check(run.Bag.Value==coins*2,"independent room caches "+mask);
+        }
+    }
+
+    static void SilentRun()
+    {
+        foreach(var (mask,active) in Combinations(5,6,7))
+        {
+            var house=new House(3,Difficulty.Normal,0,mask,9);
+            var owner=house.Current.Owners.Single();
+            house.Sprint(owner.Position,1);
+            Check(house.Current.Hearing.Listen(owner.Position).HasValue!=active,"sprint noise "+mask);
+            var bell=Find(house,Bell);
+            Point2? aim=bell.Position;
+            house.Advance(.4f,ref aim,false);
+            Check(house.Current.Hearing.Listen(bell.Position)==bell.Position,"bell still audible");
+            Check(house.Cross(new(){Position=Right},Right),"enter prize room");
+            house.Looted();
+            house.Advance(.01f,ref aim,false);
+            Check(house.Current.Hearing.Listen(house.Prize.Position).HasValue!=active,"gold noise "+mask);
+            var cup=Find(house,Cup);
+            house.Current.Hearing.Contacts(cup.Position,house.Current.Props,1);
+            Check(house.Current.Hearing.Listen(cup.Position)==cup.Position,"cup still audible");
+        }
+    }
+
     public static void Run()
     {
         ReleaseAndHide();
@@ -195,5 +327,8 @@ public static class HouseTests
         Machines();
         PerksAndDoors();
         Talents();
+        QuickPaw();
+        FirstVisits();
+        SilentRun();
     }
 }
