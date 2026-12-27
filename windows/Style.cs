@@ -27,6 +27,7 @@ sealed class Style
     public float chub = 1, head = 1, ears = 1, tail = 1, fluff = 1;
     public string word = "MEOW!", emoji = "\U0001F438", imageFile = null;
 
+#if !CAT_RIG_ONLY
     public static string[] AnimalLabels => Enum.GetNames(typeof(Animal)).Select(n => Lang.L("animal." + n)).ToArray();
     public static string[] PatternLabels => Enum.GetNames(typeof(Pattern)).Select(n => Lang.L("pattern." + n)).ToArray();
     public static string[] AccessoryLabels => Enum.GetNames(typeof(Accessory)).Select(n => Lang.L("wear." + n)).ToArray();
@@ -105,6 +106,7 @@ sealed class Style
         return Hex((int)Math.Round(F(5) * 255), (int)Math.Round(F(3) * 255), (int)Math.Round(F(1) * 255));
     }
     public static string Hex(int r, int g, int b) => $"{r:X2}{g:X2}{b:X2}";
+#endif
     public static Color Rgb(string hex, double alpha = 1)
     {
         int.TryParse(hex, System.Globalization.NumberStyles.HexNumber, null, out var v);

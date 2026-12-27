@@ -1,9 +1,11 @@
 using System;
+#if !CAT_RIG_ONLY
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Linq;
+#endif
 using static M;
 
 /// What the character plays with when it is left alone. The same as Toys.swift on the Mac.
@@ -128,6 +130,7 @@ static class Toys
     }
     public static bool Happy(this Plaything toy, float t) => toy == Plaything.mouse ? t % 5.6f > 3.2f && t % 5.6f < 4.6f : toy == Plaything.fish && t % 6.4f > 2.6f && t % 6.4f < 5.3f;
 
+#if !CAT_RIG_ONLY
     // ---- drawings. Canvas units, y up.
     public static void Draw(Graphics g, Animator a)
     {
@@ -219,4 +222,5 @@ static class Toys
             o.Save(path, ImageFormat.Png);
         }
     }
+#endif
 }

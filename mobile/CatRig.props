@@ -1,0 +1,9 @@
+<Project>
+  <!-- The game and its tests share the desktop rig, without its UI, settings or GDI+ renderer. -->
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);CAT_RIG_ONLY</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../windows/Maths.cs;../../windows/Rig.cs;../../windows/Pose.cs;../../windows/Style.cs;../../windows/Toys.cs" />
+  </ItemGroup>
+</Project>
