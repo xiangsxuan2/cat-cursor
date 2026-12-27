@@ -1,7 +1,9 @@
 import {score} from './music.js?v=tiptoe1'
 import {mixer} from './mixer.js?v=tiptoe1'
-import {decodeFrame} from './frame.js?v=paws1'
-import {campaign,breeds} from './run.js?v=paws1'
+import {decodeFrame} from './frame.js?v=nine1'
+import {campaign,breeds} from './run.js?v=nine1'
+import {places} from './journey.js?v=nine1'
+import {laserAim} from './laser.js?v=nine1'
 import {drawVision} from './guards.js?v=classic3'
 const canvas = document.querySelector('canvas'), ctx = canvas.getContext('2d')
 const tip = document.querySelector('#tip')
@@ -75,9 +77,12 @@ function laser(x,y,now){
   ctx.stroke()
   ctx.restore()
 }
-function kitchen(level,ready){
+function kitchen(level,ready,house){
   for(let i=0;i<9;i++)for(let j=0;j<14;j++)
     box(i*40,j*40,40,40,2,(i+j)%2?'#a4cfb8':'#add7bf')
+  if(house?.room===1)box(0,0,360,560,0,'#5d87bc44')
+  if(house?.room===2)box(0,0,360,560,0,'#ffbb6644')
+  if(house?.dark)box(0,0,360,560,0,'#10365f9c')
   // Kitchen counter, burners and cutting board
   box(0,-10,360,61,8,'#719985')
   box(0,-16,360,62,8,'#aa674c')
@@ -90,12 +95,56 @@ function kitchen(level,ready){
   box(239,-8,80,41,8,'#c67e50')
   box(239,-10,80,40,8,'#ffdb92')
   for(let i=0;i<3;i++)oval(254+i*21,12,9,9,'#ea6650')
-  label('第 '+level+' 关',173,24,15,'#76462f')
+  if(house){
+    box(6,5,105,32,12,ink)
+    label('第 '+level+' / 9 关',58,26,14,cream)
+    label(places[level-1],174,25,15,'#673925')
+    box(238,5,116,32,12,ink)
+    label(['入口','过道','内室'][house.room===house.count-1 && house.room>0?2:house.room]+'  '+(house.room+1)+'/'+house.count,296,26,14,cream)
+    if(house.room>0)door(false,house.acquired)
+    if(house.room+1<house.count)door(true,!house.acquired)
+    if(house.room>0)return
+  }else label('第 '+level+' 关',173,24,15,'#76462f')
   oval(180,502,66,41,ready?'#fff473':'#497f72')
   oval(180,498,61,37,'#743f3f')
   oval(180,495,55,31,'#df7d55')
   oval(180,494,47,25,'#b75446')
   label('回窝',180,511,13,cream)
+}
+function door(right,lit){
+  const x=right?341:19, key=lit?'#ffda58':cream
+  box(x-18,350,36,70,10,ink)
+  box(x-15,353,30,64,8,lit?'#187261':'#49645e')
+  label(right?'➜':'←',x,387,22,key)
+  label(right?'前往':'返回',x,404,11,key)
+}
+function device({x,y,art,charge,cooldown}){
+  const color=art===7?'#ffce4f':art===8?'#9fafff':'#7fe5d4'
+  oval(x,y+6,19,15,'#253b4140')
+  oval(x,y,18,18,ink)
+  oval(x,y,15,15,cooldown?'#91aea9':color)
+  if(art===9){
+    box(x-11,y-4,22,10,5,ink)
+    for(const dx of [-5,5])oval(x+dx,y+1,2,2,cream)
+    oval(x,y-9,3,2,cream)
+  }else if(art===8)label('ϟ',x,y+8,24,ink)
+  else{
+    oval(x,y+9,3,3,ink)
+    oval(x,y-2,7,8,ink)
+    box(x-10,y+3,20,4,2,ink)
+    oval(x,y-10,2,2,ink)
+  }
+  if(!cooldown)oval(x+11,y-11,3,3,'#ed002c')
+  if(charge){
+    ctx.beginPath()
+    ctx.arc(x,y,22,-Math.PI/2,2*Math.PI*charge-Math.PI/2)
+    ctx.strokeStyle=cream
+    ctx.lineWidth=4
+    ctx.stroke()
+  }
+  const name=art===7?'响铃':art===8?'关灯':'撞杯'
+  box(x-18,y+17,36,15,6,ink)
+  label(cooldown?Math.ceil(cooldown)+'s':name,x,y+28,11,cream)
 }
 const picker=document.querySelector('select')
 breeds.forEach(([name],i)=>picker.add(new Option(name,i)))
@@ -126,14 +175,17 @@ function crate(x,y,occupied,scale=1){
 }
 function prop(b,d,time){
   const {x,y,r,art,price,taken,paw,hidden,broken}=b
+  if(art>=7)return device(b)
   if(price){
     if(paw && !taken){
       const u=Math.min(1,d.t/d.contact)
       food(x+(d.x+.79*(d.px-120)-x)*u,y+(d.y-.79*(d.py-58)-y)*u-10*Math.sin(Math.PI*u),0,price)
     }else if(!taken){
       food(x,y,time,price)
-      box(x-18,y+16,36,16,8,ink)
-      label(price,x,y+28,11,cream)
+      const goal=art===d.house?.target
+      box(x-(goal?32:18),y+16,goal?64:36,16,8,goal?'#803f26':ink)
+      label(goal?'目标 '+price:price,x,y+28,11,goal?'#ffeb94':cream)
+      if(goal)label('▼',x,y-25+Math.sin(time*5)*2,15,'#883920')
     }
     return
   }
@@ -146,6 +198,10 @@ function prop(b,d,time){
     box(x-10,y-9,21,22,5,ink)
     box(x-8,y-7,17,18,4,'#fff5e2')
     oval(x,y-6,8,4,'#945438')
+    if(d.house && picker.selectedIndex===7){
+      oval(x+10,y-10,3,3,'#ed002c')
+      if(b.charge)label('♪',x,y-18,17,ink)
+    }
   }else{
     oval(x,y+3,r,r,ink)
     oval(x,y,r-2,r-2,'#a45835')
@@ -290,7 +346,7 @@ function labelEye(ctx,mode,x,y){
 }
 export async function start(){
   tip.textContent='加载游戏引擎'
-  const {dotnet}=await import('./_framework/dotnet.js?v=paws1')
+  const {dotnet}=await import('./_framework/dotnet.js?v=nine1')
   tip.textContent='启动游戏引擎'
   const runtime=await dotnet.create()
   tip.textContent='加载关卡'
@@ -313,7 +369,7 @@ export async function start(){
         const Context=window.AudioContext||window.webkitAudioContext
         audio=new Context()
         audio.onstatechange=status
-        score(audio,()=>studio.scene===null?alert:studio.scene===1,studio.mix,()=>studio.scene===null?hiding:studio.scene===2)
+        score(audio,()=>studio.scene===null?(alert||run.trip?.lives===1):studio.scene===1,studio.mix,()=>studio.scene===null?hiding:studio.scene===2)
         const context=audio
         fetch('./tap.wav').then(r=>r.arrayBuffer()).then(b=>context.decodeAudioData(b))
           .then(buffer=>tap=buffer).catch(console.warn)
@@ -335,14 +391,12 @@ export async function start(){
   }
   canvas.addEventListener('touchend',unlock)
   canvas.addEventListener('click',unlock)
-  // Offset touch only, so the fingertip never hides the laser while aiming.
+  let displayed
   function aim(e){
     const r=canvas.getBoundingClientRect()
     const x=(e.clientX-r.left-canvas.clientLeft)*360/canvas.clientWidth
     const y=(e.clientY-r.top-canvas.clientTop)*560/canvas.clientHeight
-    const touch=e.pointerType==='touch'
-    input.x=Math.max(23,Math.min(337,x-(touch?Math.min(40,(360-x)*.65):0)))
-    input.y=Math.max(72,Math.min(533,y-(touch?Math.min(58,(560-y)*.7):0)))
+    Object.assign(input,laserAim(x,y,e.pointerType==='touch',displayed))
   }
   let pointer=null
   function release(){
@@ -367,7 +421,7 @@ export async function start(){
   const studio=mixer(release,()=>{muted=false;syncSound()})
   const run=campaign(Game,picker,release)
   document.addEventListener('visibilitychange',()=>{if(audio)syncSound()})
-  let previousNoise=0
+  let previousNoise=0,previousRoom=0
   function chime(frequency){
     if(muted||!audio)return
     const osc=audio.createOscillator(), gain=audio.createGain()
@@ -383,7 +437,7 @@ export async function start(){
       '碰杯引开主人，从另一边绕过去','绕到餐桌背后，甩开追捕',
       '凳子能挡住视线，碰到它会发出响声','两个纸箱都能藏身，靠近后松手',
       '两名主人各自巡逻，留意交叉视野','等主人转身，再沿桌边穿过厨房','黄金罐头很重，记得规划回家的路']
-  const react=reactions()
+  let react=reactions()
   let portraitTime=0
   function portrait(canvas,dt){
     portraitTime+=Math.min(.06,dt)
@@ -399,6 +453,11 @@ export async function start(){
   }
   let last=performance.now()
   function frame(now){
+    if(document.hidden){
+      last=now
+      requestAnimationFrame(frame)
+      return
+    }
     if(run.paused){
       const card=document.getElementById('portrait')
       if(card && portraitTime<6)portrait(card,(now-last)/1000)
@@ -408,14 +467,19 @@ export async function start(){
     }
     portraitTime=0
     const d=decodeFrame(Game.Step((now-last)/1000,input.x,input.y))
+    displayed=d
     last=now
-    const {props,owners,value,weight,state,noise,nx,ny}=d
+    const {props,owners,value,weight,state,noise,nx,ny,house}=d
     alert=owners.some(o=>o.mode===2)
     const hidden=props.some(b=>b.hidden)
     hiding=hidden
-    kitchen(run.level,value>0)
+    if((house?.room??0)!==previousRoom){
+      react=reactions()
+      previousRoom=house?.room??0
+    }
+    kitchen(run.level,house?house.acquired:value>0,house)
     drawVision(ctx,owners)
-    for(const b of props)prop(b,d,now/1000)
+    for(const b of props)prop(b,d,house?d.elapsed:now/1000)
     if(noise>0){
       ctx.strokeStyle='#fff5c5'
       ctx.lineWidth=3
@@ -427,7 +491,9 @@ export async function start(){
     react(d,hidden)
     for(const person of owners)owner(person)
     if(!hidden){
+      if(house?.ghost)ctx.globalAlpha=.56
       kitten(d,ctx)
+      ctx.globalAlpha=1
       stack(d)
       if(d.puff>.1)label('!',d.x+23,Math.max(46,d.y-65),23,'#be3926')
       if(d.yum)label('♥',d.x-24,Math.max(46,d.y-56),18,'#c53953')
@@ -435,8 +501,8 @@ export async function start(){
       const caught=props.find(b=>b.paw&&b.taken)
       if(caught)label('+'+caught.price,Math.max(28,Math.min(332,d.x+33)),Math.max(65,d.y-65),16,ink)
     }
-    if(input.x>=0&&state===1)laser(input.x,input.y,now)
-    const count=props.filter(b=>b.taken).length
+    if(input.x>=0&&state===1&&!house?.entering)laser(input.x,input.y,now)
+    const count=house?.taken??props.filter(b=>b.taken).length
     if(!muted&&count>previousCount&&tap){
       const source=audio.createBufferSource()
       source.buffer=tap
@@ -450,7 +516,19 @@ export async function start(){
       box(8,521,79,26,10,ink)
       label('负重 '+weight,47,538,13,cream)
     }
-    tip.textContent=!state?hints[(run.level-1)%hints.length]:
+    if(house){
+      const status=house.entering?'移开红点':hidden?'藏好了':house.scale<1?'慢动作 '+Number((house.scale*100).toFixed(1))+'%':
+        house.ghost?'隐身':alert?'被发现了':''
+      if(status){
+        box(240,521,112,26,10,alert?'#a73538':ink)
+        label(status,296,539,13,cream)
+      }
+      if(house.dark){
+        box(8,54,78,24,10,ink)
+        label('熄灯 '+Math.ceil(house.dark)+' 秒',47,70,12,cream)
+      }
+      tip.textContent=adventureHint(d,run.level,hidden,alert)
+    }else tip.textContent=!state?hints[(run.level-1)%hints.length]:
       hidden?'藏好了，拖动离开纸箱':alert?'被发现了！躲到家具后面':
       noise>0?'响声会引来附近的主人':d.safe?'猫窝安全 · 拖动红点出发':
       value?'带回猫窝，或继续拿 · 越重跑得越慢':
@@ -461,4 +539,22 @@ export async function start(){
   }
   tip.textContent='绘制小猫'
   frame(last)
+}
+
+function adventureHint(d,stage,hidden,alert){
+  const h=d.house
+  const target=['小鱼干','三文鱼','黄金罐头'][h.target]
+  const goal=h.acquired?(h.room?'沿左门返回入口':'带着'+target+'回窝'):
+    h.room===h.count-1?'偷走'+target+'，带回猫窝':'从右门去内室偷'+target
+  const task=goal+'  ·  本关 '+(d.value+d.deposit)
+  const device=d.props.find(b=>b.charge>0)
+  const hint=h.entering?'已过门，移动红点继续':hidden?(h.cache?'藏箱奖励 +100 · 拖动离开':'纸箱里时间正常，拖动离开'):
+    device?'保持红点不动，等圆环充满':alert?'绕到桌后，或在纸箱旁松手':
+    h.acquired?'松手可以放慢时间，留意巡逻路线':
+    stage===1?'拖动红点，停在小鱼干上 · 松手慢放':
+    stage===2?(h.room?'照响铃铛，引开主人':'红点停在铃铛上，可引开隔壁主人'):
+    stage===3?'红点停在闪电上关灯 · 金罐落袋会响':
+    d.props.some(b=>b.art===9)?'红点停在扫地机上，它会向右撞杯':
+    '红点停在机关上触发 · 纸箱旁松手躲藏'
+  return task+'\n'+hint
 }

@@ -12,7 +12,7 @@ canvas{width:100%;display:block;border-radius:22px;border:3px solid #ffe9b6;back
 footer button{flex:auto;font-size:clamp(11px,3.4vw,14px);padding:6px 3px}
 #bank{color:#ffd877;font-size:14px}
 select{font:inherit;background:#295459;color:#fff2cc;border:1px solid #80ad9f;border-radius:12px;padding:5px}
-aside{justify-content:flex-start;gap:10px;font-size:13px;margin:0 0 7px}
+aside{justify-content:flex-start;gap:8px;font-size:clamp(11px,3.3vw,13px);margin:0 0 7px}
 #tip{font-size:13px;display:grid;place-items:center;height:39px;line-height:1.35}
 #panel{width:min(94vw,410px);max-height:90dvh;padding:18px 16px 0;border:3px solid #ffda90;border-radius:23px;background:#fff4da;color:#213d41;font-size:14px;overscroll-behavior:contain}
 #panel::backdrop{background:#071d22a8}
@@ -20,7 +20,7 @@ aside{justify-content:flex-start;gap:10px;font-size:13px;margin:0 0 7px}
 #panel p{line-height:1.55;color:#49625f;margin:8px 0 13px}
 #panel .actions{position:sticky;bottom:0;background:#fff4da;padding:12px 0;gap:10px}
 #panel button{background:#dbe6d4}
-#panel .actions button:last-child{background:#ffca54}
+#panel .actions:not(.draft) button:last-child{background:#ffca54}
 .actions button{flex:1;min-height:43px}
 #panel p{text-align:left}
 @media(max-height:680px),(max-width:350px){
@@ -45,7 +45,14 @@ aside{justify-content:flex-start;gap:10px;font-size:13px;margin:0 0 7px}
 #panel .options{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
 #panel .modes{grid-template-columns:repeat(2,1fr)}
 #panel .options button{min-height:40px;padding:6px}
-#panel .modes button:last-child{grid-column:1/-1}
+#panel .modes button:last-child:nth-child(odd){grid-column:1/-1}
+#panel .actions.menu{display:grid;grid-template-columns:1fr 1fr}
+#panel .actions.draft{position:static;display:grid;grid-template-columns:1fr;gap:8px}
+#panel .draft button{background:#225b54;color:#ffdf89;text-align:left;font-size:16px;padding:12px}
+#panel .draft button:active{background:#307c72}
+#panel .draft small{display:block;font-weight:500;color:#f8f1db;margin-top:3px}
+.abilities{padding:0;list-style:none;text-align:left;font-size:13px}
+.abilities li{border-bottom:1px solid #223d4024;padding:5px 0}
 #panel .options button[aria-pressed=true]{background:#215654;color:#fff4da}
 #panel #goal{border-left:4px solid #efb842;padding:4px 9px;min-height:50px}
 #panel h3{font-size:14px;text-align:left;margin:12px 0 4px}

@@ -1,3 +1,6 @@
+import {createHome} from './home.js?v=nine1'
+import {Journey,perks,places} from './journey.js?v=nine1'
+
 export const breeds=[
   ['大橘','负重减速少 35%','#cd692a'],
   ['黑猫','主人的视野缩短 20%','#243b41'],
@@ -8,6 +11,16 @@ export const breeds=[
   ['短腿','离纸箱稍远也能藏身','#916044'],
   ['暹罗','碰杯碰凳的响声传得更远','#63504c']
 ]
+const talents=[
+  '能推凳子 · 负重减速少 35%',
+  '熄灯时隐身 · 主人视距短 20%',
+  '能翻过餐桌 · 移速快 12%',
+  '撞翻凳子引开主人 · 转向灵敏',
+  '每室首次被发现隐身 1.5 秒',
+  '每室首次藏箱得 100 · 伸爪远',
+  '能钻过凳子 · 藏箱距离更远',
+  '照杯子能模仿响声 · 动静大'
+]
 const modes=[
   ['经典','带任意食物回窝即可撤离，也可以再偷一趟。'],
   ['限时','每关有 60 秒行动时间。带食物回窝撤离，超时失去本关收益。'],
@@ -15,14 +28,16 @@ const modes=[
   ['完美潜行','主人看见你就算失败。可以制造声音引开主人。'],
   ['黄金罐头','至少带回一个黄金罐头才能撤离。'],
   ['无尽挑战','每关目标从 100 逐步增加到 600。被抓或重玩会结束整轮挑战。'],
-  ['每日挑战','每天一张固定地图，带回至少 600 金币。可重复挑战当日最高分。']
+  ['每日挑战','每天一张固定地图，带回至少 600 金币。可重复挑战当日最高分。'],
+  ['九命冒险','带指定目标回窝，过关选能力。第 3、6 关可提前撤离，第 9 关通关。'],
+  ['随机冒险','重新组合房间和巡逻路线。失手重试时保留当前地图。']
 ]
 const difficulties=['标准','轻松','困难']
 const $=id=>document.getElementById(id)
 
 function report(d,ready){
-  const food=d.props.filter(b=>b.taken).length
-  const cups=d.props.filter(b=>b.broken).length
+  const food=d.house?.taken ?? d.props.filter(b=>b.taken).length
+  const cups=d.house?.broken ?? d.props.filter(b=>b.broken).length
   const home=d.state===2
   const title=home && ready && !d.chases?'从未被发现的传说':
     !home && d.lost>=600?'人为财死，猫为鱼亡':
@@ -35,34 +50,49 @@ function report(d,ready){
     '<h3>本次作案报告</h3><strong>🏅 '+title+'</strong><dl>'+
     rows.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')+'</dl></section>'
 }
-export function campaign(Game,picker,release){
+export function campaign(Game,picker,release,initialMode=7){
   const panel=$('panel')
-  let level=1,total=0,mode=0,difficulty=0,layout=1,quota=0,objective=''
+  const home=createHome(breeds)
+  let level=1,total=0,mode=initialMode,difficulty=0,layout=1,quota=0,objective=''
+  let trip=null
   const today=()=>{const d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000}
   let day=today()
   function restart(){
     level=1
     total=0
+    trip=mode>=7?new Journey(picker.selectedIndex,mode===8?1+Math.floor(Math.random()*2147483646):0):null
     day=today()
     begin()
   }
   function close(){panel.close()}
-  function show(title,desc,buttons,cancel,details=''){
+  function show(title,desc,buttons,cancel,details='',style=''){
     release()
-    panel.innerHTML='<h2>'+title+'</h2>'+details+'<p>'+desc+'</p><div class="actions"></div>'
-    for(const [text,act] of buttons){
+    panel.innerHTML='<h2>'+title+'</h2>'+details+'<p>'+desc+'</p><div class="actions '+style+'"></div>'
+    for(const [text,act,sub] of buttons){
       const button=document.createElement('button')
       button.textContent=text
+      if(sub){
+        const note=document.createElement('small')
+        note.textContent=sub
+        button.append(note)
+      }
       button.onclick=()=>{close();act()}
       panel.querySelector('.actions').append(button)
     }
     panel.oncancel=e=>{e.preventDefault();if(cancel)close()}
     panel.showModal()
+    panel.scrollTop=0
   }
   function begin(){
     release()
-    picker.disabled=false
-    $('trait').textContent=breeds[picker.selectedIndex][1]
+    picker.disabled=!!trip && (trip.stage>1 || trip.lives<9)
+    $('trait').textContent=trip?talents[trip.breed]:breeds[picker.selectedIndex][1]
+    objective=''
+    if(trip){
+      layout=trip.stage
+      Game.BeginAdventure(trip.breed,trip.stage,difficulty,trip.seed,trip.mask,trip.lives)
+      return
+    }
     if(mode===6 && day!==today()){day=today();total=0}
     if(!mode && !difficulty){
       Game.Begin(picker.selectedIndex,level)
@@ -72,7 +102,6 @@ export function campaign(Game,picker,release){
       layout=Game.BeginChallenge(picker.selectedIndex,level,mode,difficulty,day)
       quota=Game.Quota()
     }
-    $('mode').textContent=mode?modes[mode][0]:difficulty?difficulties[difficulty]:'模式'
   }
   function bank(d){
     Game.Decide(false)
@@ -88,7 +117,7 @@ export function campaign(Game,picker,release){
   }
   function choose(){
     let next=mode,rank=difficulty
-    show('选择玩法','开始新局会清空当前进度与已存金币。',[
+    show('选择玩法','开始新局会放弃本轮收益，家园收藏保留。',[
       ['取消',()=>{}],
       ['开始新局',()=>{mode=next;difficulty=rank;restart()}]
     ],true)
@@ -115,24 +144,92 @@ export function campaign(Game,picker,release){
     const goal=document.createElement('p')
     goal.id='goal'
     goal.textContent=modes[next][1]
-    options('游戏目标',modes.map(m=>m[0]),next,i=>{next=i;goal.textContent=modes[i][1]},'modes')
+    const ids=home.cleared?[7,8,0,1,2,3,4,5,6]:[7,0,1,2,3,4,5,6]
+    options('游戏目标',ids.map(i=>modes[i][0]),ids.indexOf(next),i=>{
+      next=ids[i]
+      goal.textContent=modes[next][1]
+    },'modes')
     list.append(goal)
     options('主人难度',difficulties,rank,i=>rank=i,'')
   }
-  $('mode').onclick=choose
-  $('help').onclick=()=>show('午夜厨房',
+  function abilities(){
+    if(!trip)return ''
+    const owned=perks.filter((p,i)=>trip.mask & (1<<i))
+    return '<ul class="abilities">'+owned.map(p=>'<li><strong>'+p.name+'</strong> · '+p.description+'</li>').join('')+'</ul>'
+  }
+  $('home').onclick=()=>home.open(release)
+  $('pause').onclick=()=>{
+    const name=modes[mode][0]+' · '+difficulties[difficulty]
+    const summary=trip?places[trip.stage-1]+' · 第 '+trip.stage+'/9 关 · 剩 '+trip.lives+' 命<br>本轮 '+trip.amount+' 金币 · '+trip.stars+' 星 · 家园 '+home.total+' 金币<br>'+breeds[trip.breed][0]+' · '+breeds[trip.breed][1]:'第 '+level+' 关'
+    show(name,summary,[['切换玩法',choose],['调音',()=>$('mix').click()],
+      [trip?'放弃本轮':'重玩',reset],['继续',()=>{}]],true,abilities(),'menu')
+  }
+  $('help').onclick=()=>trip?show('九命冒险',
+    '拖动红点带猫走。拉远会冲刺，脚步声会惊动身边的主人。松手进入 10% 慢动作，最后一命降到 5%。<br><br>'+
+    '把红点停在标有「目标」的食物上，得手后带回第一间的猫窝。沿两侧箭头换房，过门后移动红点继续。零食可先回窝卸货。<br><br>'+
+    '避开扇形视野。纸箱旁松手藏身，时间恢复正常。红点停在机关上可以远程操作，猫在原地等。铃铛引来本室和相邻房间的主人，开关让全屋熄灯，扫地机向右撞杯。<br><br>'+
+    '带回目标、全程未被发现、搬空所有食物各一星。被抓扣一命重试。第 3、6 关可收手，第 9 关自动撤离并解锁随机冒险。耗尽九命或刷新页面将丢失本轮收益，家园保留。',
+    [['继续',()=>{}]],true):show('午夜厨房',
     modes[mode][0]+' · '+difficulties[difficulty]+'<br>'+modes[mode][1]+'<br><br>按住拖动激光红点，猫咪会追着光跑。松手停下。把光点停在食物上，或靠近后松手拾取。<br><br>避开扇形视野，绕到家具背后甩开主人。纸箱旁松手藏身，再亮起光点就会出来。碰碎杯子或碰到凳子会引来附近的主人。<br><br>拿得越多跑得越慢。回窝可卸货再偷，达到目标后可撤离。失手会丢失本关收益。<br><br>甩开所有主人半秒或逃回窝，算戏耍一次。整关没被看见就能在撤离时获得「从未被发现的传说」。', [['继续',()=>{}]],true)
-  $('reset').onclick=()=>mode===5
+  function reset(){
+    if(trip)return show('放弃本轮冒险？','本轮能力和未撤离的金币将清空，家园不受影响。',[['取消',()=>{}],['重新开始',restart]],true)
+    return mode===5
     ?show('结束本轮？','重玩会清空本轮金币并回到第一关。',[['取消',()=>{}],['重新开始',restart]],true)
     :show('重玩本关？','清空本关收益，已撤离的金币保留。',
     [['取消',()=>{}],['重玩',begin]],true)
-  picker.onchange=begin
-  begin()
+  }
+  function settle(){
+    const payout=trip.bank()
+    if(!payout)return
+    const reward=home.bank(payout)
+    const finish=payout.stages===9
+    const message=(payout.lives===1?'★ 绝境逃生 · 最后一命撤离<br>':'')+reward+'<br>家园共 '+home.total+' 金币 · 本轮 '+payout.stars+' 星'+
+      (finish?'<br>已解锁随机冒险，可在菜单中切换。':'')+
+      (home.saved?'':'<br>浏览器未允许存档，仅本页有效。')
+    restart()
+    show(finish?'九关通关！':'安全撤离','带回 '+payout.amount+' 金币 · 剩 '+payout.lives+' 命<br>'+message,
+      [['新一轮',()=>{}],['看看家园',()=>home.open(release)]],true)
+  }
+  function draft(summary){
+    show('选一项能力',summary+'<br>下关 · '+places[trip.stage],
+      trip.offers.map(id=>[perks[id].name,()=>{if(trip.choose(id))begin()},perks[id].description]),
+      false,'','draft')
+  }
+  function adventure(d){
+    picker.disabled=d.state!==0 || trip.stage>1 || trip.lives<9
+    $('bank').textContent=trip.lives===1?'最后一命':'剩 '+trip.lives+' 命'
+    $('score').textContent='本轮 '+trip.amount
+    if(trip.phase!=='playing')return
+    if(d.state===3){
+      const loss=trip.amount
+      trip.lose()
+      if(trip.phase==='failed'){
+        show('九条命用完了','本轮未撤离的 '+loss+' 金币丢失。家园收藏保留。',
+          [['重新出发',restart]],false,report(d,false))
+      }else{
+        show('被抓住了 · 剩 '+trip.lives+' 命',
+          '保留本轮 '+trip.amount+' 金币和已选能力，原图重试。'+(trip.lives===1?'最后一命，松手更慢，通关奖励增加 50%。':''),
+          [['再试一次',()=>{trip.retry();begin()}]],false,report(d,false))
+      }
+    }
+    if(d.state!==2 || !trip.win(d.deposit,d.chases,!d.more))return
+    const summary='★'.repeat(trip.stageStars)+'☆'.repeat(3-trip.stageStars)+'　'+places[trip.stage-1]+'  +'+trip.reward+' 金币'+
+      '<br>目标到手'+(!d.chases?' · 未被发现':'')+(!d.more?' · 全部搬空':'')+'　累计 '+trip.amount
+    if(trip.phase==='finished')settle()
+    else if(trip.phase==='checkpoint'){
+      show('第 '+trip.stage+' 关 · 撤离点',summary+'<br>继续冒险，耗尽九命会失去本轮全部收益。',
+        [['安全撤离',settle],['继续冒险',()=>{if(trip.continueRun())draft(summary)}]],false,report(d,true))
+    }else draft(summary)
+  }
+  picker.onchange=()=>{if(trip)restart();else begin()}
+  restart()
   return {
+    get trip(){return trip},
     get level(){return layout},
     get objective(){return objective},
     get paused(){return panel.open},
     update(d){
+      if(trip)return adventure(d)
       picker.disabled=d.state!==0
       $('score').textContent='本关 '+(d.value+d.deposit)
       $('bank').textContent=(mode===6?'最佳 ':'已存 ')+total

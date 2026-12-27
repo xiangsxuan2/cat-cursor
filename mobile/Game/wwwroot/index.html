@@ -3,24 +3,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" href="data:,"><title>猫猫大劫案 · 午夜厨房</title>
-<link rel="stylesheet" href="./play.css?v=paws1">
+<link rel="stylesheet" href="./play.css?v=nine1">
+<link rel="stylesheet" href="./home.css?v=nine1">
 <main>
 <header><h1>猫猫大劫案</h1><span id="bank"></span><b id="score"></b></header>
 <aside><select aria-label="选择猫猫"></select><span id="trait"></span></aside>
 <canvas width="720" height="1120" aria-label="午夜厨房"></canvas>
 <div id="tip">加载游戏脚本</div>
 <footer>
-<button id="mode">模式</button>
+<button id="pause">菜单</button>
 <button id="help">玩法</button>
+<button id="home">家园</button>
 <button id="sound">开启声音</button>
-<button id="mix">调音</button><button id="reset">重玩本关</button>
+<button id="mix" hidden>调音</button>
 </footer>
 </main>
 <dialog id="panel" aria-label="游戏菜单"></dialog>
 <script type="module">
 const tip = document.querySelector('#tip')
 try {
-  const {start} = await import('./play.js?v=paws1')
+  const {start} = await import('./play.js?v=nine1')
   await start()
 } catch (error) {
   console.error(error)

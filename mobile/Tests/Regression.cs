@@ -321,6 +321,8 @@ static class Regression
         Home();
         Objectives();
         Layouts();
+        AdventureMapsTests.Run();
+        HouseTests.Run();
         Console.WriteLine($"PASS: {checks} gameplay checks");
     }
 }

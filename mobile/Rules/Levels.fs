@@ -11,6 +11,9 @@ type Art =
     | Cup = 4
     | Table = 5
     | Stool = 6
+    | Bell = 7
+    | Switch = 8
+    | Robot = 9
 
 type Difficulty =
     | Normal = 0

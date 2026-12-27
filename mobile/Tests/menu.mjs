@@ -1,6 +1,20 @@
 import assert from 'node:assert/strict'
 import {campaign,breeds} from '../Game/wwwroot/run.js'
+import {laserAim} from '../Game/wwwroot/laser.js'
 
+const frame={house:{room:0,count:2},props:[{art:0,x:149,y:297,r:12},{art:7,x:248,y:261,r:13}]}
+assert.deepEqual(laserAim(341,385,true,frame),{x:337,y:385})
+assert.deepEqual(laserAim(148,302,true,frame),{x:149,y:297})
+assert.deepEqual(laserAim(248,261,true,frame),{x:248,y:261})
+assert.deepEqual(laserAim(191,506,true,frame),{x:180,y:496})
+frame.house.room=1
+assert.deepEqual(laserAim(19,385,true,frame),{x:23,y:385})
+assert.deepEqual(laserAim(191,506,true,frame),{x:151,y:468.2})
+assert.deepEqual(laserAim(136,427,false,frame),{x:136,y:427})
+assert.deepEqual(laserAim(149,297,true,{}),{x:109,y:239})
+
+const saved=new Map()
+Object.defineProperty(globalThis,'localStorage',{value:{getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)}})
 const nodes=new Map()
 function element(){
   return {
@@ -21,7 +35,7 @@ globalThis.document={createElement:element,getElementById:get}
 const picker={selectedIndex:0}
 const calls=[]
 const game={Begin:(...args)=>calls.push(args),Decide:again=>calls.push(again)}
-const run=campaign(game,picker,()=>{})
+const run=campaign(game,picker,()=>{},0)
 const panel=get('panel')
 const click=text=>panel.buttons.find(b=>b.textContent===text).onclick()
 assert.deepEqual(calls.pop(),[0,1])
@@ -49,7 +63,8 @@ run.update({...home,more:false})
 assert.equal(panel.buttons.length,1)
 click('安全撤离')
 assert.equal(run.level,3)
-get('reset').onclick()
+get('pause').onclick()
+click('重玩')
 click('重玩')
 assert.deepEqual(calls.pop(),[0,3])
 console.log('PASS: help, repeat trip, bank, retry, empty kitchen and replay')
@@ -62,7 +77,8 @@ game.CanBank=()=>canBank
 game.Quota=()=>0
 game.Seconds=()=>42.5
 function select(name,rank='标准',action='开始新局'){
-  get('mode').onclick()
+  get('pause').onclick()
+  click('切换玩法')
   const options=panel.list.buttons.flatMap(group=>group.buttons)
   for(const text of [name,rank])options.find(b=>b.textContent===text).onclick()
   click(action)
@@ -104,3 +120,42 @@ assert.deepEqual(calls.pop(),[0,1,4,0])
 select('经典')
 assert.deepEqual(calls.pop(),[0,1])
 console.log('PASS: all challenge menus, difficulty, cancel, restart and bank eligibility')
+
+game.BeginAdventure=(...args)=>calls.push(args)
+const adventure=campaign(game,picker,()=>{})
+assert.deepEqual(calls.pop(),[0,1,0,0,0,9])
+adventure.update({...home,state:3,lost:100})
+click('再试一次')
+assert.deepEqual(calls.pop(),[0,1,0,0,0,8])
+function complete(end){
+  for(let i=1;i<=end;i++){
+    assert.equal(adventure.level,i)
+    adventure.update({...home,more:false,house:{taken:1,broken:0}})
+    if(i===end)break
+    if(i%3===0)click('继续冒险')
+    assert.equal(panel.buttons.length,3)
+    panel.buttons[0].onclick()
+    assert.equal(calls.pop()[1],i+1)
+  }
+}
+complete(3)
+click('安全撤离')
+click('新一轮')
+assert.equal(JSON.parse(saved.get('kitchen.home.v1')).total,370)
+complete(9)
+assert.match(panel.innerHTML,/已解锁随机冒险/)
+click('新一轮')
+select('随机冒险')
+assert.ok(adventure.trip.seed>0)
+const seed=adventure.trip.seed
+for(let i=8;i>=0;i--){
+  adventure.update({...home,state:3,lost:0})
+  assert.equal(adventure.trip.lives,i)
+  if(i>0){
+    click('再试一次')
+    assert.equal(adventure.trip.seed,seed)
+  }else click('重新出发')
+}
+assert.equal(adventure.trip.lives,9)
+assert.equal(JSON.parse(saved.get('kitchen.home.v1')).shelf.length,3)
+console.log('PASS: adventure default, drafts, cash-out, full game, unlock, stable retry, lost lives')

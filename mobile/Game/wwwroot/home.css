@@ -1,0 +1,28 @@
+#panel.home-page{width:min(94vw,432px);max-height:94dvh;padding:14px 12px 0}
+.home-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 2px 12px}
+.home-head span{color:#386560;font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+.home-room{display:grid;gap:10px}
+.home-room canvas{
+  grid-area:auto;justify-self:center;width:min(100%,max(200px,calc((94dvh - 255px)*1.2)));
+  border:0;border-radius:14px;cursor:crosshair
+}
+.home-prizes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.home-prizes button{font-size:clamp(12px,3.5vw,14px);padding:6px 1px;border-radius:12px}
+.home-prizes small{display:block;font-size:11px;font-weight:500;padding-top:2px}
+.home-note{
+  font-size:clamp(12px,3.5vw,14px);line-height:1.65;white-space:pre-line;
+  text-align:center;color:#d5eee3;background:#204c4b;border-radius:12px;
+  padding:8px 3px;margin-top:8px;min-height:calc(3.3em + 16px)
+}
+.home-note::first-line{color:#ffdb8e}
+.home-page .actions span{color:#48605d;font-size:12px}
+.home-page .actions button{max-width:42%}
+@media(orientation:landscape) and (max-height:540px){
+  #panel.home-page{width:min(96vw,700px);max-height:98dvh;padding-top:6px}
+  .home-head{margin-bottom:6px}
+  #panel.home-page h2{font-size:17px}
+  .home-room{grid-template-columns:1fr 1fr;align-items:center}
+  .home-room canvas{width:min(100%,max(160px,calc((98dvh - 100px)*1.2)))}
+  .home-note,.home-prizes button{font-size:12px}
+  #panel.home-page .actions{padding:6px 0}
+}

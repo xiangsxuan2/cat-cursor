@@ -10,10 +10,11 @@ static class Levels
     static readonly Spec Cup = new(Art.Cup,10,Noise:290,Breakable:true);
     static readonly Spec Stool = new(Art.Stool,19,Cover:true,Noise:150);
 
-    static Spec Lookup(Art art) => art switch
+    public static Spec Lookup(Art art) => art switch
     {
         Art.Fish => Fish, Art.Salmon => Salmon, Art.Gold => Gold,
         Art.Box => Box, Art.Table => Table, Art.Cup => Cup, Art.Stool => Stool,
+        Art.Bell => new(art,13), Art.Switch => new(art,13), Art.Robot => new(art,16),
         _ => throw new ArgumentOutOfRangeException(nameof(art))
     };
 

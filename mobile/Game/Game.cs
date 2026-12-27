@@ -11,6 +11,12 @@ public partial class Game
     [JSExport]
     public static void Begin(int choice,int stage) => kitchen=new(choice,stage);
     [JSExport]
+    public static void BeginAdventure(int choice,int stage,int difficulty,int seed,int mask,int lives)
+    {
+        var house=new House(stage,(Difficulty)difficulty,seed,mask,lives);
+        kitchen=new(choice,stage,house:house,mask:mask);
+    }
+    [JSExport]
     public static int BeginChallenge(int choice,int stage,int mode,int difficulty,int day)
     {
         int layout=(Mode)mode==Mode.Daily ? day%Kitchens.Count+1 : stage;
@@ -39,9 +45,12 @@ public partial class Game
 sealed class Kitchen
 {
     readonly CatStats stats;
-    readonly List<Owner> owners;
-    readonly List<Body> props;
-    readonly Hearing hearing=new();
+    readonly House? house;
+    Room room;
+    List<Owner> owners => room.Owners;
+    List<Body> props => room.Props;
+    Hearing hearing => room.Hearing;
+    float SightRange => house?.Sight(stats.SightRange) ?? stats.SightRange;
     readonly Movement cat=new();
     readonly Swipe swipe;
     public readonly Run Session;
@@ -52,14 +61,17 @@ sealed class Kitchen
     double elapsed;
     int chases, escapes;
     float unseen, celebration;
-    bool AtNest => Run.Safe(Point2.Distance(cat.Position,FloorPlan.Nest));
+    bool AtNest => (house==null || house.Index==0) && Run.Safe(Point2.Distance(cat.Position,FloorPlan.Nest));
 
-    public Kitchen(int choice,int stage,Mode mode=Mode.Classic,Difficulty difficulty=Difficulty.Normal)
+    public Kitchen(int choice,int stage,Mode mode=Mode.Classic,Difficulty difficulty=Difficulty.Normal,
+        House? house=null,int mask=0)
     {
         Session=new(mode,stage);
         swipe=new(Session);
-        stats=Cats.ForChoice(choice);
-        (props,owners)=Levels.Create(stage,difficulty);
+        this.house=house;
+        house?.Prepare((Breed)choice);
+        stats=Cats.WithPerks(choice,mask);
+        room=house?.Current ?? new Room(Levels.Create(stage,difficulty));
     }
 
     public void Tick(float dt,Point2? target)
@@ -67,20 +79,44 @@ sealed class Kitchen
         if (target.HasValue) Session.Start();
         if (Session.Phase==Phase.Playing)
         {
-            hearing.Begin(dt);
-            cat.Move(dt,target,stats.MoveSpeed(Session.Bag),props,stats.Response);
+            if (house!=null) dt=house.Advance(dt,ref target,shelter!=null);
+            else hearing.Begin(dt);
+            float speed=stats.MoveSpeed(Session.Bag);
+            if (house!=null && target is Point2 light)
+            {
+                var distance=Point2.Distance(light,cat.Position);
+                speed*=distance<48 ? .5f : distance>158 ? 1.18f : 1;
+            }
+            cat.Move(dt,target,speed,props,stats.Response,house);
+            if (house!=null && target is Point2 far && Point2.Distance(far,cat.Position)>158 &&
+                cat.Velocity.Length()>200) house.Sprint(cat.Position,stats.Noise);
             hearing.Contacts(cat.Position,props,stats.Noise);
-            var intent=swipe.Plan(cat.Position,target,props,stats.Hide);
+            var aim=target;
+            if (house!=null && target is Point2 dot &&
+                props.Exists(b=>b.Spec.Shelter && Point2.Distance(dot,b.Position)<b.Radius))
+                aim=null;
+            var intent=swipe.Plan(cat.Position,aim,props,stats.Hide);
+            if (shelter!=null && intent.Shelter==null) house?.Unhide();
+            if (shelter==null && intent.Shelter!=null) house?.Hide(Session);
             shelter=intent.Shelter;
             bool safe=AtNest;
             bool caught=false,seen=false;
+            house?.PatrolElsewhere(dt);
             foreach(var owner in owners)
             {
-                caught |= owner.Tick(dt,cat.Position,safe || shelter!=null,stats.SightRange,props,hearing);
+                caught |= owner.Tick(dt,cat.Position,safe || shelter!=null || house?.Invisible==true,SightRange,props,hearing);
                 seen |= owner.Mode==Watch.Chase;
             }
+            if (seen && house?.Charm()==true) caught=false;
+            if (caught && house?.Dodge()==true) caught=false;
             Session.Advance(dt,seen);
-            Session.Resolve(safe,caught,props.Exists(b=>b.Active && b.Spec.Value>0));
+            Session.Resolve(safe,caught,house?.More ?? props.Exists(b=>b.Active && b.Spec.Value>0));
+            if (Session.Phase==Phase.Home && house is { Acquired:false })
+            {
+                swipe.Clear();
+                swipe.Cargo.Clear();
+                Session.Decide(true);
+            }
             elapsed+=dt;
             // A crowd is one pursuit. Brief sight-line flicker isn't an escape.
             if (seen)
@@ -91,7 +127,16 @@ sealed class Kitchen
             else if (chases>escapes && (safe || (unseen+=dt)>=.5f)) escapes++;
             if (Session.Phase==Phase.Playing)
             {
-                bool started=swipe.Tick(dt,cat.Position,props,stats.Reach,intent.Collecting);
+                bool hadPrize=house?.Acquired==true;
+                bool collect=intent.Collecting && (house==null || aim.HasValue);
+                bool started=swipe.Tick(dt,cat.Position,props,stats.Reach,collect);
+                if (!hadPrize && house?.Acquired==true) house.Looted();
+                if (house?.Cross(cat,target)==true)
+                {
+                    swipe.Clear();
+                    shelter=null;
+                    room=house.Current;
+                }
                 Animate(dt,started);
             }
             else
@@ -157,17 +202,21 @@ sealed class Kitchen
             cat.Position.X,cat.Position.Y,AtNest?1:0,
             hearing.Origin.X,hearing.Origin.Y,hearing.Remaining,
             head.x,head.y,forward.x,forward.z,pose.pose.eyeOpen,(int)pose.eyes,pose.pose.mouth,
-            pose.act==Act.sleep ? 1:0,swipe.Progress,frame.paw.x,frame.paw.y,Pickup.Contact,
-            props.Count
+            pose.act==Act.sleep ? 1:0,swipe.Progress,frame.paw.x,frame.paw.y,Pickup.Contact
         ];
+        house?.Write(data);
+        data.Add(props.Count);
         foreach(var b in props)
+        {
             data.AddRange([(int)b.Spec.Art,b.Position.X,b.Position.Y,b.Radius,b.Spec.Value,b.Spec.Weight,
                 b.Taken?1:0,b.Broken?1:0,b==shelter?1:0,b==swipe.Paw?1:0]);
+            if (house!=null) data.AddRange([b.Charge,b.Cooldown]);
+        }
         data.Add(owners.Count);
         foreach(var owner in owners)
         {
             data.AddRange([owner.Position.X,owner.Position.Y,owner.Angle,(int)owner.Mode]);
-            Vision.Fan(data,owner.Position,owner.Angle,stats.SightRange,props);
+            Vision.Fan(data,owner.Position,owner.Angle,SightRange,props);
         }
         data.AddRange([elapsed,chases,escapes,swipe.Cargo.Count]);
         foreach(int price in swipe.Cargo) data.Add(price);

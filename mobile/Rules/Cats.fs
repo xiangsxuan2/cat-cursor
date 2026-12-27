@@ -51,3 +51,13 @@ module Cats =
 
     let Count = roster.Length
     let ForChoice index = roster[index]
+
+    // The first six journey cards stack with a cat's innate modifiers.
+    let WithPerks index (mask:int) =
+        let effects =
+            [| MoveSpeed 1.18f; LoadPenalty 0.5f; OwnerSight 0.75f
+               ExtraReach 16f; ExtraHide 18f; NoiseRadius 0.5f |]
+        effects
+        |> Array.indexed
+        |> Array.fold (fun cat (id,effect) ->
+            if mask &&& (1 <<< id) <> 0 then apply cat effect else cat) roster[index]

@@ -10,8 +10,9 @@ record Spec(Art Art, float Radius, bool Cover = false, bool Shelter = false,
 sealed class Body(Spec spec, Point2 position)
 {
     public readonly Spec Spec = spec;
-    public readonly Point2 Position = position;
+    public Point2 Position = position;
     public bool Broken, Taken;
+    public float Charge, Cooldown;
     public bool Active => !Broken && !Taken;
     public float Radius => Spec.Radius;
     public bool Touching;
